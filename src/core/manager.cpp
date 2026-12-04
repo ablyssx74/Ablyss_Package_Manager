@@ -204,7 +204,7 @@ Status Check(const App& app, const Platform& platform, bool fresh)
 	const bool recent = have && age >= 0 && age < (fresh ? 15 : 1800);
 	if (!recent || !ReadFile(kept, releases)) {
 		std::string why;
-		if (Fetch(kApi + app.repo + "/releases?per_page=20", releases, why)) {
+		if (Fetch(kApi + app.repo + "/releases?per_page=50", releases, why)) {
 			WriteFile(kept, releases);
 		} else {
 			error = "Could not ask GitHub: " + why + ".";

@@ -24,7 +24,9 @@
 #include <TextView.h>
 #include <Window.h>
 
-#include <spawn.h>
+#include <image.h>
+
+#include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -91,29 +93,45 @@ const char* StateText(const Status& status)
 
 // Runs the installer and waits for it; what it said comes back. It gets no input, so that a question it should ask ends
 // it instead of leaving it waiting.
+// It is started with load_image(), which makes no copy of this program first: with posix_spawn() the copy of a program
+// that has several threads could hang on a lock before it ever became the installer, and the window waited for ever.
 bool RunCommand(const std::vector<std::string>& command, std::string& output)
 {
 	int ends[2];
 	if (command.empty() || pipe(ends) != 0)
 		return false;
-	posix_spawn_file_actions_t actions;
-	posix_spawn_file_actions_init(&actions);
-	posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0);
-	posix_spawn_file_actions_adddup2(&actions, ends[1], 1);
-	posix_spawn_file_actions_adddup2(&actions, ends[1], 2);
-	posix_spawn_file_actions_addclose(&actions, ends[0]);
-	posix_spawn_file_actions_addclose(&actions, ends[1]);
-	std::vector<char*> arguments;
+	fcntl(ends[0], F_SETFD, FD_CLOEXEC);
+	std::vector<const char*> arguments;
 	for (const std::string& argument : command)
-		arguments.push_back(const_cast<char*>(argument.c_str()));
+		arguments.push_back(argument.c_str());
 	arguments.push_back(nullptr);
-	pid_t child;
-	const int failed = posix_spawn(&child, arguments[0], &actions, nullptr, arguments.data(), environ);
-	posix_spawn_file_actions_destroy(&actions);
-	close(ends[1]);
-	if (failed != 0) {
+
+	// the new program gets this one's first three files: they are changed for as long as it takes to start it
+	int kept[3];
+	for (int i = 0; i < 3; i++) {
+		kept[i] = dup(i);
+		if (kept[i] >= 0)
+			fcntl(kept[i], F_SETFD, FD_CLOEXEC);
+	}
+	const int nothing = open("/dev/null", O_RDONLY);
+	dup2(nothing, 0);
+	dup2(ends[1], 1);
+	dup2(ends[1], 2);
+	if (nothing > 2)
+		close(nothing);
+	if (ends[1] > 2)
+		close(ends[1]);
+	const thread_id child = load_image(arguments.size() - 1, arguments.data(), const_cast<const char**>(environ));
+	for (int i = 0; i < 3; i++) {
+		if (kept[i] >= 0) {
+			dup2(kept[i], i);
+			close(kept[i]);
+		} else
+			close(i);
+	}
+	if (child < 0 || resume_thread(child) != B_OK) {
 		close(ends[0]);
-		output = strerror(failed);
+		output = strerror(child < 0 ? child : B_ERROR);
 		return false;
 	}
 	char buffer[4096];
