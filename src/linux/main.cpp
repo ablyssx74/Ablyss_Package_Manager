@@ -13,6 +13,7 @@
 #include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPointer>
@@ -441,6 +442,8 @@ int main(int argc, char** argv)
 	QApplication application(argc, argv);
 	QApplication::setApplicationName("lhpm");
 	QApplication::setDesktopFileName("lhpm");
+	// (the installed icon; beside the program in a build folder)
+	QApplication::setWindowIcon(QIcon::fromTheme("lhpm", QIcon(QFileInfo(QString::fromLocal8Bit(argv[0])).absolutePath() + "/lhpm.svg")));
 	Window window(InstalledCatalog(argv[0]));
 	window.show();
 	return application.exec();

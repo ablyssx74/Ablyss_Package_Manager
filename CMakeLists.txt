@@ -25,7 +25,9 @@ target_link_libraries(lhpm PRIVATE Qt6::Widgets CURL::libcurl OpenSSL::Crypto Th
 
 # beside the program too, so that it runs from the build folder
 configure_file(catalog.json ${CMAKE_CURRENT_BINARY_DIR}/catalog.json COPYONLY)
+configure_file(art/lhpm.svg ${CMAKE_CURRENT_BINARY_DIR}/lhpm.svg COPYONLY)
 
 install(TARGETS lhpm DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES catalog.json DESTINATION ${CMAKE_INSTALL_DATADIR}/lhpm)
 install(FILES linux/lhpm.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES art/lhpm.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

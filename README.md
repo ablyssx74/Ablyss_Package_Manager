@@ -27,6 +27,11 @@ A file named like a package, attached to a release that is not a draft or pre-re
 
 Linux packages should be built for any x86-64 processor (not with `-march=native`).
 
+## The icon
+
+`art/makeicon.py art/Person.hvif art` draws it: `lhpm.hvif` for Haiku, and `lhpm.svg` made from that. The person is
+Haiku's Person icon; the box and the penguin are drawn by the script.
+
 ## The catalog
 
 Each entry names the app, gives one line (`description`) and a few sentences (`about`, which a target may replace with its
