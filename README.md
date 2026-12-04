@@ -6,7 +6,8 @@ It lists the apps in `catalog.json` that run on the system it is on. For each on
 GitHub repository for a package for that system, compares it with the installed version, and installs it after checking
 the download against the SHA-256 that GitHub gives.
 
-**State:** the Linux window works; the Haiku window is not written yet.
+Linux has a Qt 6 window, Haiku a window made with its own kits; both use the same code underneath (`src/core`).
+32 bit Haiku has not been built or tried yet.
 
 ## Linux
 
@@ -15,6 +16,13 @@ the download against the SHA-256 that GitHub gives.
     build/lhpm --list    # the same, as text
 
 Needs Qt 6, libcurl and OpenSSL. As a package: `cd linux && makepkg -si`.
+
+## Haiku
+
+    make -f Makefile.haiku            # build/lhpm
+    make -f Makefile.haiku package    # build/lhpm-<version>-1-<arch>.hpkg
+
+Needs `curl_devel` and `openssl3_devel`.
 
 ## What a release needs to show up
 

@@ -1,0 +1,43 @@
+# The Haiku build (Linux uses CMake).
+#   make -f Makefile.haiku            the program, in build/
+#   make -f Makefile.haiku package    an .hpkg of it
+CXX      ?= g++
+VERSION  := $(shell cat VERSION | tr -d 'v \n')
+ARCH     := $(shell getarch)
+CXXFLAGS ?= -O2
+CXXFLAGS += -std=c++17 -Wall -Wextra -Wno-multichar -Isrc/core
+SOURCES  := $(wildcard src/core/*.cpp) src/haiku/main.cpp
+BUILD    := build
+PROGRAM  := $(BUILD)/lhpm
+PACKAGE  := $(BUILD)/lhpm-$(VERSION)-1-$(ARCH).hpkg
+
+all: $(PROGRAM)
+
+$(BUILD)/lhpm.rsrc: art/lhpm.hvif VERSION haiku/mkrdef.py
+	@mkdir -p $(BUILD)
+	python3 haiku/mkrdef.py art/lhpm.hvif VERSION $(BUILD)/lhpm.rdef
+	rc -o $@ $(BUILD)/lhpm.rdef
+
+$(PROGRAM): $(SOURCES) $(wildcard src/core/*.h) $(BUILD)/lhpm.rsrc
+	$(CXX) $(CXXFLAGS) $(SOURCES) -o $@ -lbe -lcurl -lcrypto
+	xres -o $@ $(BUILD)/lhpm.rsrc
+	mimeset -f $@
+	cp catalog.json $(BUILD)/catalog.json
+
+package: $(PROGRAM)
+	rm -rf $(BUILD)/stage
+	mkdir -p $(BUILD)/stage/apps $(BUILD)/stage/data/lhpm $(BUILD)/stage/data/deskbar/menu/Applications
+	cp $(PROGRAM) $(BUILD)/stage/apps/lhpm
+	strip $(BUILD)/stage/apps/lhpm
+	xres -o $(BUILD)/stage/apps/lhpm $(BUILD)/lhpm.rsrc
+	mimeset -f $(BUILD)/stage/apps/lhpm
+	cp catalog.json $(BUILD)/stage/data/lhpm/
+	ln -s ../../../../apps/lhpm $(BUILD)/stage/data/deskbar/menu/Applications/lhpm
+	sed -e 's/@VERSION@/$(VERSION)/' -e 's/@ARCH@/$(ARCH)/' haiku/PackageInfo.in > $(BUILD)/PackageInfo
+	cd $(BUILD)/stage && package create -q -i ../PackageInfo ../$(notdir $(PACKAGE))
+	@echo $(PACKAGE)
+
+clean:
+	rm -rf $(BUILD)
+
+.PHONY: all package clean

@@ -1,0 +1,25 @@
+name			lhpm
+version			@VERSION@-1
+architecture	@ARCH@
+summary			"Installs and updates ablyssx74's apps"
+description		"Linux Haiku Package Manager: lists ablyssx74's apps for this system, installs and updates them from their GitHub releases and shows what changed."
+packager		"ablyss"
+vendor			"ablyss"
+licenses {
+	"MIT"
+}
+copyrights {
+	"2026 ablyss"
+}
+provides {
+	lhpm = @VERSION@
+	app:lhpm = @VERSION@
+}
+requires {
+	haiku
+	lib:libcurl
+	lib:libcrypto
+}
+urls {
+	"https://github.com/ablyssx74/Linux-Haiku-Package-Mananger"
+}

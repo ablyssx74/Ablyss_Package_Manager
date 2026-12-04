@@ -84,11 +84,12 @@ std::string InstalledVersion(const Platform& platform, const std::string& packag
 
 std::vector<std::string> InstallCommand(const Platform& platform, const std::string& file)
 {
-	if (platform.target == "haiku")
-		return {"/bin/pkgman", "install", "-y", file};
 #ifdef LHPM_TEST_INSTALL
+	(void)platform;
 	return {LHPM_TEST_INSTALL, file};
 #else
+	if (platform.target == "haiku")
+		return {"/bin/pkgman", "install", "-y", file};
 	return {"pkexec", "pacman", "-U", "--noconfirm", "--", file};
 #endif
 }
