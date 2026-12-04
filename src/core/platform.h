@@ -1,0 +1,31 @@
+// What differs between the systems the manager runs on, apart from the window.
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace lhpm {
+
+struct Platform {
+	std::string target;		// the catalog's name for this system: "arch" or "haiku"
+	std::string arch;		// the architecture in package file names: "x86_64", "x86_gcc2", ...
+	std::string suffix;		// what a package file ends with
+	std::string title;		// for people
+};
+
+// the system this build is for
+Platform CurrentPlatform();
+
+// A package name that is safe to hand to other programs
+bool IsPackageName(const std::string& name);
+
+// The installed version ("version-release") of a package, empty if it is not installed
+std::string InstalledVersion(const Platform& platform, const std::string& package);
+
+// The command that installs a downloaded package file (asks for permission by itself where one is needed)
+std::vector<std::string> InstallCommand(const Platform& platform, const std::string& file);
+
+// Where downloads and GitHub's answers are kept (made if it is not there)
+std::string CacheFolder();
+
+}	// namespace lhpm

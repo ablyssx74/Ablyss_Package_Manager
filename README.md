@@ -1,0 +1,38 @@
+# Linux Haiku Package Manager
+
+Installs and updates ablyssx74's own apps on Arch Linux / CachyOS and on Haiku, and shows what changed before an update.
+
+It lists the apps in `catalog.json` that run on the system it is on. For each one it looks at the releases of the app's
+GitHub repository for a package for that system, compares it with the installed version, and installs it after checking
+the download against the SHA-256 that GitHub gives.
+
+**State:** the Linux window works; the Haiku window is not written yet.
+
+## Linux
+
+    cmake -B build && cmake --build build
+    build/lhpm           # the window
+    build/lhpm --list    # the same, as text
+
+Needs Qt 6, libcurl and OpenSSL. As a package: `cd linux && makepkg -si`.
+
+## What a release needs to show up
+
+A file named like a package, attached to a release that is not a draft or pre-release:
+
+| System | File name |
+|---|---|
+| Arch / CachyOS | `<package>-<version>-<release>-x86_64.pkg.tar.zst` |
+| Haiku | `<package>-<version>-<release>-x86_64.hpkg` or `-x86_gcc2.hpkg` |
+
+Linux packages should be built for any x86-64 processor (not with `-march=native`).
+
+## The catalog
+
+Each entry names the app, gives one line (`description`) and a few sentences (`about`, which a target may replace with its
+own) on what it is and does, its repository (one of ablyssx74's; others are ignored) and its package name per system:
+
+    {"id": "cricket", "name": "Cricket", "description": "Multi-server IRC client", "repo": "ablyssx74/cricket",
+     "targets": {"arch": {"package": "cricket-irc-git"}, "haiku": {"package": "cricket"}}}
+
+`"arches": ["x86_64"]` in a target keeps an app off 32 bit systems.

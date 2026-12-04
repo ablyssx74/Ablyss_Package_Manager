@@ -1,0 +1,252 @@
+#include "manager.h"
+
+#include "json.h"
+#include "net.h"
+#include "version.h"
+
+#include <sys/stat.h>
+
+#include <cstdio>
+#include <ctime>
+#include <mutex>
+
+namespace lhpm {
+
+// (a test build may point these elsewhere)
+#ifdef LHPM_TEST_API
+static const char* const kApi = LHPM_TEST_API "/repos/";
+static const char* const kCatalogUrl = LHPM_TEST_API "/catalog.json";
+static const char* const kDownloads = LHPM_TEST_API "/";
+#else
+static const char* const kApi = "https://api.github.com/repos/";
+static const char* const kCatalogUrl
+	= "https://raw.githubusercontent.com/ablyssx74/Linux-Haiku-Package-Mananger/main/catalog.json";
+static const char* const kDownloads = "https://github.com/";
+#endif
+static const char* const kOwner = "ablyssx74/";
+
+static bool ReadFile(const std::string& path, std::string& text)
+{
+	FILE* in = fopen(path.c_str(), "rb");
+	if (in == nullptr)
+		return false;
+	text.clear();
+	char buffer[65536];
+	size_t got;
+	while ((got = fread(buffer, 1, sizeof(buffer), in)) > 0)
+		text.append(buffer, got);
+	const bool ok = !ferror(in);
+	fclose(in);
+	return ok;
+}
+
+static void WriteFile(const std::string& path, const std::string& text)
+{
+	const std::string part = path + ".new";
+	FILE* out = fopen(part.c_str(), "wb");
+	if (out == nullptr)
+		return;
+	const bool ok = fwrite(text.data(), 1, text.size(), out) == text.size();
+	if (fclose(out) == 0 && ok)
+		rename(part.c_str(), path.c_str());
+	else
+		remove(part.c_str());
+}
+
+bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<App>& apps, std::string& error)
+{
+	Json json;
+	if (!Json::Parse(text, json) || !json["apps"].IsArray()) {
+		error = "the list of apps cannot be read";
+		return false;
+	}
+	if (json["format"].Number() != 1) {
+		error = "the list of apps needs a newer version of this program";
+		return false;
+	}
+	apps.clear();
+	for (const Json& entry : json["apps"].Items()) {
+		const Json& target = entry["targets"][platform.target.c_str()];
+		if (!target.IsObject())
+			continue;
+		if (target["arches"].IsArray()) {
+			bool listed = false;
+			for (const Json& arch : target["arches"].Items())
+				listed = listed || arch.String() == platform.arch;
+			if (!listed)
+				continue;
+		}
+		App app;
+		app.id = entry["id"].String();
+		app.name = entry["name"].String();
+		app.description = entry["description"].String();
+		// (a system may have words of its own for it)
+		app.about = target["about"].String().empty() ? entry["about"].String() : target["about"].String();
+		app.repo = entry["repo"].String();
+		app.package = target["package"].String();
+		// only the author's own repositories: the list cannot send the manager to anyone else's
+		const std::string owner = kOwner;
+		if (app.repo.compare(0, owner.size(), owner) != 0 || !IsPackageName(app.repo.substr(owner.size()))
+			|| !IsPackageName(app.package) || !IsPackageName(app.id) || app.name.empty())
+			continue;
+		apps.push_back(app);
+	}
+	return true;
+}
+
+bool LoadCatalog(const Platform& platform, const std::string& installedCopy, std::vector<App>& apps, std::string& warning,
+	std::string& error)
+{
+	const std::string kept = CacheFolder() + "/catalog.json";
+	std::string text, why;
+	warning.clear();
+	if (Fetch(kCatalogUrl, text, why) && ReadCatalog(text, platform, apps, why)) {
+		WriteFile(kept, text);
+		return true;
+	}
+	warning = "The newest list of apps could not be fetched (" + why + ").";
+	if (ReadFile(kept, text) && ReadCatalog(text, platform, apps, error))
+		return true;
+	if (ReadFile(installedCopy, text) && ReadCatalog(text, platform, apps, error))
+		return true;
+	error = warning;
+	return false;
+}
+
+Status Judge(const std::string& releases, const App& app, const Platform& platform, const std::string& installed)
+{
+	Status status;
+	status.installed = installed;
+	Json json;
+	if (!Json::Parse(releases, json) || !json.IsArray()) {
+		status.error = "GitHub's answer cannot be read";
+		return status;
+	}
+
+	struct Found {
+		Offer offer;
+		std::string body;
+	};
+	std::vector<Found> found;
+	const std::string base = std::string(kDownloads) + app.repo + "/";
+	for (const Json& release : json.Items()) {
+		if (release["draft"].Bool() || release["prerelease"].Bool())
+			continue;
+		for (const Json& asset : release["assets"].Items()) {
+			const std::string name = asset["name"].String();
+			PackageFile file;
+			if (!ParsePackageFile(name, platform.suffix, file) || file.name != app.package
+				|| (file.arch != platform.arch && file.arch != "any") || !IsPackageName(name))
+				continue;
+			Found one;
+			one.offer.version = file.version;
+			one.offer.file = name;
+			one.offer.url = asset["browser_download_url"].String();
+			one.offer.size = static_cast<long long>(asset["size"].Number());
+			const std::string digest = asset["digest"].String();
+			if (digest.compare(0, 7, "sha256:") == 0)
+				one.offer.sha256 = digest.substr(7);
+			one.offer.tag = release["tag_name"].String();
+			one.offer.page = release["html_url"].String();
+			one.body = release["body"].String();
+			// (a file is only taken from the release downloads of the app's own repository)
+			if (one.offer.url.compare(0, base.size(), base) == 0)
+				found.push_back(one);
+			break;
+		}
+	}
+	if (found.empty()) {
+		status.state = State::kNoDownload;
+		return status;
+	}
+
+	// the newest by version: releases need not have been made in order
+	size_t best = 0;
+	for (size_t i = 1; i < found.size(); i++) {
+		if (CompareVersions(found[i].offer.version, found[best].offer.version) > 0)
+			best = i;
+	}
+	status.offer = found[best].offer;
+
+	if (installed.empty())
+		status.state = State::kNotInstalled;
+	else {
+		const int order = CompareVersions(status.offer.version, installed);
+		status.state = order > 0 ? State::kUpdate : order < 0 ? State::kNewer : State::kCurrent;
+	}
+
+	// what changed: every release between the installed version and the one offered, newest first
+	for (const Found& one : found) {
+		const bool between = status.state == State::kUpdate && CompareVersions(one.offer.version, installed) > 0;
+		if (!between && one.offer.version != status.offer.version)
+			continue;
+		if (!status.offer.notes.empty())
+			status.offer.notes += "\n\n";
+		status.offer.notes += one.offer.tag + "\n\n" + (one.body.empty() ? "(no notes with this release)" : one.body);
+	}
+	return status;
+}
+
+Status Check(const App& app, const Platform& platform, bool fresh)
+{
+	// several apps may live in one repository: one question serves them all
+	static std::mutex lock;
+	std::lock_guard<std::mutex> guard(lock);
+
+	std::string name = app.repo;
+	name[name.find('/')] = '_';
+	const std::string kept = CacheFolder() + "/releases_" + name + ".json";
+
+	std::string releases, error;
+	struct stat info;
+	const bool have = stat(kept.c_str(), &info) == 0;
+	const time_t age = have ? time(nullptr) - info.st_mtime : 0;
+	const bool recent = have && age >= 0 && age < (fresh ? 15 : 1800);
+	if (!recent || !ReadFile(kept, releases)) {
+		std::string why;
+		if (Fetch(kApi + app.repo + "/releases?per_page=20", releases, why)) {
+			WriteFile(kept, releases);
+		} else {
+			error = "Could not ask GitHub: " + why + ".";
+			if (!ReadFile(kept, releases)) {
+				Status status;
+				status.installed = InstalledVersion(platform, app.package);
+				status.error = error;
+				return status;
+			}
+			error += " Showing the last answer.";
+		}
+	}
+	Status status = Judge(releases, app, platform, InstalledVersion(platform, app.package));
+	if (status.error.empty())
+		status.error = error;
+	return status;
+}
+
+bool FetchPackage(const Offer& offer, const std::function<bool(long long, long long)>& progress, std::string& file,
+	std::string& error)
+{
+	if (offer.sha256.size() != 64) {
+		error = "GitHub gives no SHA-256 for this file, so it cannot be checked. Nothing was installed.";
+		return false;
+	}
+	if (!IsPackageName(offer.file)) {
+		error = "the file has an unusable name";
+		return false;
+	}
+	const std::string folder = CacheFolder() + "/packages";
+	mkdir(folder.c_str(), 0700);
+	file = folder + "/" + offer.file;
+	if (Sha256(file) == offer.sha256)
+		return true;		// (fetched before)
+	if (!Download(offer.url, file, progress, error))
+		return false;
+	if (Sha256(file) != offer.sha256) {
+		remove(file.c_str());
+		error = "The downloaded file's SHA-256 does not match the one GitHub gives. It was thrown away.";
+		return false;
+	}
+	return true;
+}
+
+}	// namespace lhpm

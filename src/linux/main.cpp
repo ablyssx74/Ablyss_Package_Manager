@@ -1,0 +1,447 @@
+// The Linux window (Qt 6) of the Linux Haiku Package Manager. Everything that is not a window is in ../core.
+//
+//     lhpm              the window
+//     lhpm --list       what the window would show, as text
+#include "manager.h"
+#include "net.h"
+
+#include <QApplication>
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QFile>
+#include <QFileInfo>
+#include <QFontDatabase>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QPlainTextEdit>
+#include <QPointer>
+#include <QProcess>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QSplitter>
+#include <QTreeWidget>
+#include <QUrl>
+#include <QVBoxLayout>
+
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <thread>
+#include <vector>
+
+#ifndef LHPM_DATA_DIR
+#define LHPM_DATA_DIR "/usr/share/lhpm"
+#endif
+
+using namespace lhpm;
+
+static QString Q(const std::string& s) { return QString::fromStdString(s); }
+
+// the catalog that came with the program: installed, or beside it in a build folder
+static std::string InstalledCatalog(const char* program)
+{
+	const QString installed = LHPM_DATA_DIR "/catalog.json";
+	if (QFile::exists(installed))
+		return installed.toStdString();
+	return (QFileInfo(QString::fromLocal8Bit(program)).absolutePath() + "/catalog.json").toStdString();
+}
+
+static QString StateText(const Status& status)
+{
+	switch (status.state) {
+		case State::kNotInstalled: return "Not installed";
+		case State::kUpdate: return "Update available";
+		case State::kCurrent: return "Up to date";
+		case State::kNewer: return "Newer than released";
+		case State::kNoDownload: return status.installed.empty() ? "No download yet" : "Installed";
+		default: return status.error.empty() ? "Looking…" : "Unknown";
+	}
+}
+
+class Window : public QWidget {
+public:
+	explicit Window(const std::string& catalog) : fCatalog(catalog)
+	{
+		setWindowTitle("Linux Haiku Package Manager");
+		resize(940, 580);
+
+		fList = new QTreeWidget;
+		fList->setHeaderLabels({"App", "Status"});
+		fList->setRootIsDecorated(false);
+		fList->setUniformRowHeights(true);
+		fList->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+		fList->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+		fList->header()->setStretchLastSection(false);
+
+		fTitle = new QLabel;
+		QFont big = fTitle->font();
+		big.setPointSizeF(big.pointSizeF() * 1.5);
+		big.setBold(true);
+		fTitle->setFont(big);
+		fAbout = Label();
+		fAbout->setStyleSheet("font-style: italic");
+		fText = Label();
+		fVersions = Label();
+		fProblem = Label();
+		fNotesTitle = new QLabel("What changed");
+		fNotes = new QPlainTextEdit;
+		fNotes->setReadOnly(true);
+		fNotes->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+
+		fProgress = new QProgressBar;
+		fProgress->hide();
+		fPage = new QPushButton("Release Page");
+		fRefresh = new QPushButton("Check Again");
+		fAction = new QPushButton("Install");
+
+		auto* buttons = new QHBoxLayout;
+		buttons->addWidget(fRefresh);
+		buttons->addStretch();
+		buttons->addWidget(fPage);
+		buttons->addWidget(fAction);
+
+		auto* right = new QWidget;
+		auto* detail = new QVBoxLayout(right);
+		detail->setContentsMargins(6, 0, 0, 0);
+		detail->addWidget(fTitle);
+		detail->addWidget(fAbout);
+		detail->addWidget(fText);
+		detail->addSpacing(8);
+		detail->addWidget(fVersions);
+		detail->addWidget(fNotesTitle);
+		detail->addWidget(fNotes, 1);
+		detail->addWidget(fProblem);
+		detail->addWidget(fProgress);
+		detail->addLayout(buttons);
+
+		auto* split = new QSplitter;
+		split->addWidget(fList);
+		split->addWidget(right);
+		split->setStretchFactor(1, 1);
+		split->setSizes({360, 580});
+		split->setChildrenCollapsible(false);
+
+		fSummary = Label();
+		auto* all = new QVBoxLayout(this);
+		all->addWidget(split, 1);
+		all->addWidget(fSummary);
+
+		connect(fList, &QTreeWidget::currentItemChanged, this, [this]() { Show(); });
+		connect(fRefresh, &QPushButton::clicked, this, [this]() { Load(true); });
+		connect(fAction, &QPushButton::clicked, this, [this]() { Install(); });
+		connect(fPage, &QPushButton::clicked, this, [this]() {
+			const int i = Selected();
+			if (i >= 0 && Q(fStatus[i].offer.page).startsWith("https://"))
+				QDesktopServices::openUrl(QUrl(Q(fStatus[i].offer.page)));
+		});
+		Load(false);
+	}
+
+	~Window() override { Stop(); }
+
+protected:
+	void closeEvent(QCloseEvent* event) override
+	{
+		// an installation is not cut off half way
+		if (fInstalling)
+			event->ignore();
+		else
+			QWidget::closeEvent(event);
+	}
+
+private:
+	static QLabel* Label()
+	{
+		auto* label = new QLabel;
+		label->setWordWrap(true);
+		label->setTextFormat(Qt::PlainText);
+		label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+		return label;
+	}
+
+	void Stop()
+	{
+		fStop = true;
+		if (fWorker.joinable())
+			fWorker.join();
+		fStop = false;
+	}
+
+	// hands something back to the window's thread
+	template <typename F> void Post(F what) { QMetaObject::invokeMethod(this, what, Qt::QueuedConnection); }
+
+	void Busy(bool busy)
+	{
+		fBusy = busy;
+		fRefresh->setEnabled(!busy);
+		Show();
+	}
+
+	void Load(bool fresh)
+	{
+		if (fBusy)
+			return;
+		Stop();
+		Busy(true);
+		fSummary->setText("Looking for apps and updates…");
+		const unsigned round = ++fRound;
+		fWorker = std::thread([this, fresh, round]() {
+			std::vector<App> apps;
+			std::string warning, error;
+			const bool ok = LoadCatalog(fPlatform, fCatalog, apps, warning, error);
+			Post([this, ok, apps, warning, error, round]() {
+				if (round != fRound)
+					return;
+				if (ok)
+					Fill(apps);
+				fWarning = Q(ok ? warning : error);
+			});
+			for (size_t i = 0; ok && i < apps.size() && !fStop; i++) {
+				const Status status = Check(apps[i], fPlatform, fresh);
+				Post([this, i, status, round]() {
+					if (round == fRound)
+						Set(i, status);
+				});
+			}
+			Post([this, round]() {
+				if (round != fRound)
+					return;
+				Busy(false);
+				Summarize();
+			});
+		});
+	}
+
+	void Fill(const std::vector<App>& apps)
+	{
+		const int before = Selected();
+		const std::string chosen = before >= 0 ? fApps[before].id : std::string();
+		fList->clear();
+		fApps = apps;
+		fStatus.assign(apps.size(), Status());
+		for (size_t i = 0; i < apps.size(); i++) {
+			auto* item = new QTreeWidgetItem(fList, {Q(apps[i].name), "Looking…"});
+			if (apps[i].id == chosen)
+				fList->setCurrentItem(item);
+		}
+		if (fList->currentItem() == nullptr && !apps.empty())
+			fList->setCurrentItem(fList->topLevelItem(0));
+	}
+
+	void Set(size_t i, const Status& status)
+	{
+		if (i >= fStatus.size())
+			return;
+		fStatus[i] = status;
+		QTreeWidgetItem* item = fList->topLevelItem(static_cast<int>(i));
+		item->setText(1, StateText(status));
+		QFont font = item->font(0);
+		font.setBold(status.state == State::kUpdate);
+		item->setFont(0, font);
+		item->setFont(1, font);
+		if (static_cast<int>(i) == Selected())
+			Show();
+	}
+
+	void Summarize()
+	{
+		int updates = 0, installed = 0;
+		for (const Status& status : fStatus) {
+			updates += status.state == State::kUpdate;
+			installed += !status.installed.empty();
+		}
+		QString text = QString("%1 apps for %2, %3 installed, %4 with an update.")
+			.arg(fApps.size()).arg(Q(fPlatform.title)).arg(installed).arg(updates);
+		if (!fWarning.isEmpty())
+			text += "  " + fWarning;
+		fSummary->setText(text);
+	}
+
+	int Selected() const
+	{
+		const int i = fList->indexOfTopLevelItem(fList->currentItem());
+		return i >= 0 && i < static_cast<int>(fApps.size()) ? i : -1;
+	}
+
+	void Show()
+	{
+		const int i = Selected();
+		const bool have = i >= 0;
+		const Status status = have ? fStatus[i] : Status();
+		const Offer& offer = status.offer;
+		fTitle->setText(have ? Q(fApps[i].name) : QString());
+		fAbout->setText(have ? Q(fApps[i].description) : QString());
+		fText->setText(have ? Q(fApps[i].about) : QString());
+		fText->setVisible(!fText->text().isEmpty());
+
+		QStringList lines;
+		if (have)
+			lines << "Installed: " + (status.installed.empty() ? QString("no") : Q(status.installed));
+		if (!offer.version.empty())
+			lines << QString("Released: %1  (%2 MB)").arg(Q(offer.version)).arg(offer.size / 1048576.0, 0, 'f', 1);
+		else if (status.state == State::kNoDownload)
+			lines << "Released: no package for this system yet";
+		fVersions->setText(lines.join('\n'));
+
+		fNotesTitle->setText(status.state == State::kUpdate ? "What changed since your version" : "Release notes");
+		if (fShownNotes != Q(offer.notes)) {
+			fShownNotes = Q(offer.notes);
+			fNotes->setPlainText(fShownNotes);
+		}
+		if (!fInstalling)
+			fProblem->setText(have && fFailed.first == fApps[i].id ? Q(fFailed.second) : Q(status.error));
+
+		const bool wanted = status.state == State::kNotInstalled || status.state == State::kUpdate;
+		fAction->setText(status.state == State::kUpdate ? "Update" : "Install");
+		fAction->setEnabled(have && wanted && !fBusy);
+		fPage->setEnabled(!offer.page.empty());
+	}
+
+	void Install()
+	{
+		const int i = Selected();
+		if (i < 0 || fBusy)
+			return;
+		Stop();
+		const App app = fApps[i];
+		const Offer offer = fStatus[i].offer;
+		const unsigned round = ++fRound;
+		fInstalling = true;
+		fFailed = {};
+		Busy(true);
+		fList->setEnabled(false);
+		fProblem->setText("Downloading " + Q(offer.file) + "…");
+		fProgress->setRange(0, 0);
+		fProgress->show();
+		fWorker = std::thread([this, app, offer, round]() {
+			std::string file, error;
+			int shown = -1;
+			const bool ok = FetchPackage(offer, [this, &shown, &offer](long long now, long long total) {
+				const long long whole = total > 0 ? total : offer.size;
+				const int part = whole > 0 ? static_cast<int>(now * 100 / whole) : 0;
+				if (part != shown) {
+					shown = part;
+					Post([this, part]() {
+						fProgress->setRange(0, 100);
+						fProgress->setValue(part);
+					});
+				}
+				return !fStop.load();
+			}, file, error);
+			Post([this, app, ok, file, error, round]() {
+				if (round != fRound)
+					return;
+				if (ok)
+					RunInstaller(app, file);
+				else
+					Done(app, Q(error));
+			});
+		});
+	}
+
+	void RunInstaller(const App& app, const std::string& file)
+	{
+		fProblem->setText("The download is correct (SHA-256). Installing; the desktop may ask for your password…");
+		fProgress->setRange(0, 0);
+		const std::vector<std::string> command = InstallCommand(fPlatform, file);
+		auto* process = new QProcess(this);
+		process->setProcessChannelMode(QProcess::MergedChannels);
+		QStringList arguments;
+		for (size_t i = 1; i < command.size(); i++)
+			arguments << Q(command[i]);
+		connect(process, &QProcess::errorOccurred, this, [this, app, process](QProcess::ProcessError e) {
+			if (e == QProcess::FailedToStart) {
+				Done(app, "The installer could not be started: " + process->errorString());
+				process->deleteLater();
+			}
+		});
+		connect(process, &QProcess::finished, this, [this, app, process, file](int code, QProcess::ExitStatus how) {
+			const QString output = QString::fromUtf8(process->readAll()).trimmed();
+			process->deleteLater();
+			if (how == QProcess::NormalExit && code == 0) {
+				QFile::remove(Q(file));
+				Done(app, QString());
+			} else if (code == 126 || code == 127) {
+				Done(app, "Not installed: permission was not given.");
+			} else {
+				Done(app, "The installation failed:\n" + output.right(600) + "\n\nTo do it by hand:  sudo pacman -U " + Q(file));
+			}
+		});
+		process->start(Q(command[0]), arguments);
+	}
+
+	void Done(const App& app, const QString& problem)
+	{
+		fInstalling = false;
+		fProgress->hide();
+		fList->setEnabled(true);
+		fFailed = {app.id, problem.toStdString()};
+		if (problem.isEmpty())
+			fFailed.second = app.name + " was installed. A copy that is running keeps the old version until it is restarted.";
+		fBusy = false;
+		Load(false);
+	}
+
+	const Platform fPlatform = CurrentPlatform();
+	const std::string fCatalog;
+	std::vector<App> fApps;
+	std::vector<Status> fStatus;
+	std::pair<std::string, std::string> fFailed;		// what to say about an app that was just installed, or was not
+	QString fWarning, fShownNotes;
+	std::thread fWorker;
+	std::atomic<bool> fStop{false};
+	unsigned fRound = 0;				// answers of an abandoned look are dropped
+	bool fBusy = false, fInstalling = false;
+
+	QTreeWidget* fList;
+	QLabel* fTitle;
+	QLabel* fAbout;
+	QLabel* fText;
+	QLabel* fVersions;
+	QLabel* fProblem;
+	QLabel* fSummary;
+	QLabel* fNotesTitle;
+	QPlainTextEdit* fNotes;
+	QProgressBar* fProgress;
+	QPushButton* fPage;
+	QPushButton* fRefresh;
+	QPushButton* fAction;
+};
+
+static int List(const char* program)
+{
+	const Platform platform = CurrentPlatform();
+	std::vector<App> apps;
+	std::string warning, error;
+	if (!LoadCatalog(platform, InstalledCatalog(program), apps, warning, error)) {
+		fprintf(stderr, "%s\n", error.c_str());
+		return 1;
+	}
+	if (!warning.empty())
+		fprintf(stderr, "%s\n", warning.c_str());
+	for (const App& app : apps) {
+		const Status status = Check(app, platform, false);
+		printf("%-24s %-20s installed %-24s released %s\n", app.name.c_str(), StateText(status).toUtf8().constData(),
+			status.installed.empty() ? "-" : status.installed.c_str(),
+			status.offer.version.empty() ? "-" : status.offer.version.c_str());
+		if (!status.error.empty())
+			printf("    %s\n", status.error.c_str());
+	}
+	return 0;
+}
+
+int main(int argc, char** argv)
+{
+	NetInit();
+	if (argc > 1 && strcmp(argv[1], "--list") == 0) {
+		QCoreApplication application(argc, argv);
+		return List(argv[0]);
+	}
+	QApplication application(argc, argv);
+	QApplication::setApplicationName("lhpm");
+	QApplication::setDesktopFileName("lhpm");
+	Window window(InstalledCatalog(argv[0]));
+	window.show();
+	return application.exec();
+}

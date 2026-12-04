@@ -1,0 +1,6 @@
+build/
+linux/src/
+linux/pkg/
+linux/lhpm/
+*.pkg.tar.zst
+*.hpkg

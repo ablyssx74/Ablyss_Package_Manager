@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Haiku Package Manager
+Comment=Install and update ablyssx74's apps
+Exec=lhpm
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;Qt;

@@ -1,0 +1,28 @@
+# Build and install on Arch / CachyOS:  cd linux && makepkg -si
+pkgname=lhpm-git
+pkgver=0.1.0.r0
+pkgrel=1
+pkgdesc="Installs and updates ablyssx74's apps"
+arch=('x86_64' 'aarch64')
+url="https://github.com/ablyssx74/Linux-Haiku-Package-Mananger"
+license=('unknown')
+depends=('qt6-base' 'curl' 'openssl' 'polkit')
+makedepends=('git' 'cmake')
+provides=('lhpm')
+conflicts=('lhpm')
+source=("lhpm::git+https://github.com/ablyssx74/Linux-Haiku-Package-Mananger.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd lhpm
+    printf "%s.r%s.%s" "$(tr -d 'v\n' < VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+    cmake -S lhpm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+}
