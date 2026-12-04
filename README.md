@@ -7,7 +7,7 @@ GitHub repository for a package for that system, compares it with the installed 
 the download against the SHA-256 that GitHub gives.
 
 Linux has a Qt 6 window, Haiku a window made with its own kits; both use the same code underneath (`src/core`).
-32 bit Haiku has not been built or tried yet.
+Releases carry a package for each: `lhpm` for Haiku (64 and 32 bit), `lhpm-git` for Arch Linux / CachyOS.
 
 ## Linux
 

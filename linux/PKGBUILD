@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc="Installs and updates ablyssx74's apps"
 arch=('x86_64' 'aarch64')
 url="https://github.com/ablyssx74/Linux-Haiku-Package-Mananger"
-license=('unknown')
+license=('MIT')
 depends=('qt6-base' 'qt6-svg' 'hicolor-icon-theme' 'curl' 'openssl' 'polkit')
 makedepends=('git' 'cmake')
 provides=('lhpm')
@@ -25,4 +25,5 @@ build() {
 
 package() {
     DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 lhpm/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

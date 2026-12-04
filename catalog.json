@@ -1,6 +1,12 @@
 {
   "format": 1,
   "apps": [
+    {"id": "lhpm",
+     "name": "Linux Haiku Package Manager",
+     "description": "This program",
+     "about": "Lists ablyssx74's apps that run on your system, installs and updates them from their releases after checking each download, and shows what changed. It also offers its own updates here.",
+     "repo": "ablyssx74/Linux-Haiku-Package-Mananger",
+     "targets": {"arch": {"package": "lhpm-git"}, "haiku": {"package": "lhpm"}}},
     {"id": "cricket",
      "name": "Cricket",
      "description": "Multi-server IRC client",

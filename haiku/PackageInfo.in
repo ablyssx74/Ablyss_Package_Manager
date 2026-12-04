@@ -17,8 +17,9 @@ provides {
 }
 requires {
 	haiku
-	lib:libcurl
-	lib:libcrypto
+	@HYBRID@
+	lib:libcurl@X@
+	lib:libcrypto@X@
 }
 urls {
 	"https://github.com/ablyssx74/Linux-Haiku-Package-Mananger"

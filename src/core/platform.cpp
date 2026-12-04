@@ -6,6 +6,7 @@
 #include <sys/types.h>
 
 #include <dirent.h>
+#include <strings.h>
 
 #include <cctype>
 #include <cstdio>
@@ -58,7 +59,9 @@ std::string InstalledVersion(const Platform& platform, const std::string& packag
 				continue;
 			while (const dirent* entry = readdir(dir)) {
 				PackageFile file;
-				if (ParsePackageFile(entry->d_name, platform.suffix, file) && file.name == package
+				// (without regard to capitals: pkgman names an installed file after the package's own name, which is in small
+				// letters, "haikupacman", while a file copied there by hand keeps the release's "HaikuPacman")
+				if (ParsePackageFile(entry->d_name, platform.suffix, file) && strcasecmp(file.name.c_str(), package.c_str()) == 0
 					&& (best.empty() || CompareVersions(file.version, best) > 0))
 					best = file.version;
 			}

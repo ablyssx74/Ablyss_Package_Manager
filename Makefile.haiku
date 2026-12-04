@@ -1,9 +1,23 @@
 # The Haiku build (Linux uses CMake).
 #   make -f Makefile.haiku            the program, in build/
 #   make -f Makefile.haiku package    an .hpkg of it
-CXX      ?= g++
 VERSION  := $(shell cat VERSION | tr -d 'v \n')
-ARCH     := $(shell getarch)
+# 32 bit Haiku is a hybrid: the program is built with the newer compiler's side of it, and packaged for x86_gcc2
+ifeq ($(shell uname -m),BePC)
+CXX      := g++-x86
+ARCH     := x86_gcc2
+SUFFIX   := _x86
+HYBRID   := haiku_x86
+LIBDIRS  := -L/boot/system/lib/x86
+PYTHON   ?= setarch x86 python3
+else
+CXX      := g++
+ARCH     := x86_64
+SUFFIX   :=
+HYBRID   :=
+LIBDIRS  :=
+PYTHON   ?= python3
+endif
 CXXFLAGS ?= -O2
 CXXFLAGS += -std=c++17 -Wall -Wextra -Wno-multichar -Isrc/core
 SOURCES  := $(wildcard src/core/*.cpp) src/haiku/main.cpp
@@ -15,11 +29,11 @@ all: $(PROGRAM)
 
 $(BUILD)/lhpm.rsrc: art/lhpm.hvif VERSION haiku/mkrdef.py
 	@mkdir -p $(BUILD)
-	python3 haiku/mkrdef.py art/lhpm.hvif VERSION $(BUILD)/lhpm.rdef
+	$(PYTHON) haiku/mkrdef.py art/lhpm.hvif VERSION $(BUILD)/lhpm.rdef
 	rc -o $@ $(BUILD)/lhpm.rdef
 
 $(PROGRAM): $(SOURCES) $(wildcard src/core/*.h) $(BUILD)/lhpm.rsrc
-	$(CXX) $(CXXFLAGS) $(SOURCES) -o $@ -lbe -lcurl -lcrypto
+	$(CXX) $(CXXFLAGS) $(SOURCES) -o $@ $(LIBDIRS) -lbe -lcurl -lcrypto
 	xres -o $@ $(BUILD)/lhpm.rsrc
 	mimeset -f $@
 	cp catalog.json $(BUILD)/catalog.json
@@ -33,7 +47,7 @@ package: $(PROGRAM)
 	mimeset -f $(BUILD)/stage/apps/lhpm
 	cp catalog.json $(BUILD)/stage/data/lhpm/
 	ln -s ../../../../apps/lhpm $(BUILD)/stage/data/deskbar/menu/Applications/lhpm
-	sed -e 's/@VERSION@/$(VERSION)/' -e 's/@ARCH@/$(ARCH)/' haiku/PackageInfo.in > $(BUILD)/PackageInfo
+	sed -e 's/@VERSION@/$(VERSION)/' -e 's/@ARCH@/$(ARCH)/' -e 's/@X@/$(SUFFIX)/' -e 's/@HYBRID@/$(HYBRID)/' haiku/PackageInfo.in > $(BUILD)/PackageInfo
 	cd $(BUILD)/stage && package create -q -i ../PackageInfo ../$(notdir $(PACKAGE))
 	@echo $(PACKAGE)
 
