@@ -23,7 +23,16 @@ bool IsPackageName(const std::string& name);
 std::string InstalledVersion(const Platform& platform, const std::string& package);
 
 // The command that installs downloaded package files together (asks for permission by itself where one is needed)
-std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files);
+std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files, bool ask = false);
+// (with ask set, on Haiku: only what it would install is told, and pkgman is to be answered "no")
+
+// Haiku: when pkgman finds a package it is to download lying in a folder of an earlier change to the system, without the
+// mark of a finished download, it tries to resume it; for a file that is in fact whole the server refuses, and the
+// installation fails. These are such files, among those of the packages the plan says are to come from a repository.
+std::vector<std::string> Leftovers(const std::string& plan);
+
+// Moves them into a folder in the home folder. Nothing is deleted. moved counts those that were.
+bool SetAside(const std::vector<std::string>& files, size_t& moved, std::string& folder, std::string& error);
 
 // The name an installed package goes by on this system, and whether it is installed for this user only (Haiku's home).
 // false: not installed.

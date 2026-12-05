@@ -421,7 +421,8 @@ public:
 				fProgress->Hide();
 				fFailedApp = message->GetString("app", "");
 				fFailedText = message->GetString("text", "");
-				Look(false);
+				if (!Fix(message))
+					Look(false);
 				break;
 			default:
 				BWindow::MessageReceived(message);
@@ -592,6 +593,61 @@ private:
 			Put(fProblem, fApps[i].name + " could not be opened: " + strerror(result));
 	}
 
+	// when old copies are what stopped an installation: says so, and on "Fix" moves them away and installs again.
+	// false: nothing was started.
+	bool Fix(BMessage* done)
+	{
+		std::vector<std::string> files;
+		const char* file = nullptr;
+		for (int32 n = 0; done->FindString("leftover", n, &file) == B_OK; n++)
+			files.push_back(file);
+		if (files.empty())
+			return false;
+		const App* app = nullptr;
+		for (const App& one : fApps) {
+			if (one.id == done->GetString("app", ""))
+				app = &one;
+		}
+		if (app == nullptr || fOffers.empty())
+			return false;
+		BString question;
+		question.SetToFormat("%s could not be installed.\n\nOld package copies left in the system are in the way: pkgman takes "
+			"them for half-finished downloads and fails on them.", app->name.c_str());
+		// (a package may lie in more than one folder: it is named once)
+		std::vector<std::string> names;
+		for (const std::string& path : files) {
+			const std::string name = path.substr(path.rfind('/') + 1);
+			bool known = false;
+			for (const std::string& other : names)
+				known = known || other == name;
+			if (!known)
+				names.push_back(name);
+		}
+		for (size_t n = 0; n < names.size() && n < 12; n++)
+			question << "\n    " << names[n].c_str();
+		if (names.size() > 12) {
+			BString more;
+			more.SetToFormat("\n    and %d more", static_cast<int>(names.size() - 12));
+			question << more;
+		}
+		question << "\n\n\"Fix\" moves them into the folder \"stale-packages\" in your home folder (nothing is deleted) and "
+			"installs again.";
+		BAlert* alert = new BAlert("fix", question.String(), "Cancel", "Fix", nullptr, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+		alert->SetShortcut(0, B_ESCAPE);
+		if (alert->Go() != 1)
+			return false;
+		size_t moved = 0;
+		std::string folder, error;
+		if (!SetAside(files, moved, folder, error)) {
+			fFailedText = "The fix did not work: " + error;
+			return false;
+		}
+		const App copy = *app;
+		const std::vector<Offer> offers = fOffers;
+		Start(copy, offers);
+		return true;
+	}
+
 	// first asks pkgman what removing the app would take with it
 	void AskRemove()
 	{
@@ -717,6 +773,19 @@ private:
 		alert->SetShortcut(0, B_ESCAPE);
 		if (alert->Go() != 1)
 			return;
+		// what it needs comes first, the app itself last
+		std::vector<Offer> offers;
+		for (const Needed& one : needed)
+			offers.push_back(one.offer);
+		offers.push_back(offer);
+		Start(app, offers);
+	}
+
+	// downloads the packages and has them installed
+	void Start(const App& app, const std::vector<Offer>& offers)
+	{
+		const Offer offer = offers.back();
+		fOffers = offers;
 		Stop();
 		fBusy = true;
 		fInstalling = true;
@@ -730,14 +799,9 @@ private:
 		const int32 round = ++fRound;
 		const BMessenger to(this);
 		const Platform platform = fPlatform;
-		// what it needs comes first, the app itself last
-		std::vector<Offer> offers;
-		for (const Needed& one : needed)
-			offers.push_back(one.offer);
-		offers.push_back(offer);
 		fWorker = std::thread([this, app, offers, round, to, platform]() {
 			std::string error, text;
-			std::vector<std::string> files;
+			std::vector<std::string> files, leftovers;
 			long long all = 0, before = 0;
 			for (const Offer& one : offers)
 				all += one.size;
@@ -771,15 +835,30 @@ private:
 						unlink(file.c_str());
 					text = app.name + " was installed. A copy that is running keeps the old version until it is restarted.";
 				} else {
+					// was a download refused because of an old copy lying about?
+					if (platform.target == "haiku" && output.find("Failed to download package") != std::string::npos
+						&& output.find("Re-using download") != std::string::npos) {
+						std::string plan;
+						RunCommand(InstallCommand(platform, files, true), plan, "no\n");
+						leftovers = Leftovers(plan);
+					}
 					if (output.size() > 600)
 						output.erase(0, output.size() - 600);
 					text = "The installation failed. To do it by hand:  pkgman install";
 					for (const std::string& file : files)
 						text += " " + file;
 					text += "\n" + output;
+					if (!leftovers.empty()) {
+						text = "The installation failed because of old package copies left in the system. Press " 
+							"Install again to be offered the fix, or move these files out of their folders by hand:";
+						for (const std::string& file : leftovers)
+							text += "\n" + file;
+					}
 				}
 			}
 			BMessage done(kDone);
+			for (const std::string& file : leftovers)
+				done.AddString("leftover", file.c_str());
 			done.AddInt32("round", round);
 			done.AddString("app", app.id.c_str());
 			done.AddString("text", text.c_str());
@@ -792,6 +871,7 @@ private:
 	std::vector<Status> fStatus;
 	std::string fWarning, fFailedApp, fFailedText;
 	std::thread fWorker;
+	std::vector<Offer> fOffers;		// what the last installation was of
 	std::atomic<bool> fStop{false};
 	int32 fRound = 0;
 	bool fBusy = false, fInstalling = false;

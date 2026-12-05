@@ -12,6 +12,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cerrno>
+#include <cctype>
 
 #ifdef __HAIKU__
 #include <TypeConstants.h>
@@ -94,16 +96,20 @@ std::string InstalledVersion(const Platform& platform, const std::string& packag
 	return best;
 }
 
-std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files)
+std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files, bool ask)
 {
 	std::vector<std::string> command;
 #ifdef ABLYSS_PACKAGE_MANAGER_TEST_INSTALL
 	(void)platform;
 	command = {ABLYSS_PACKAGE_MANAGER_TEST_INSTALL};
+	if (ask)
+		command.push_back("ask");
 #else
-	if (platform.target == "haiku")
-		command = {"/bin/pkgman", "install", "-y"};
-	else
+	if (platform.target == "haiku") {
+		command = {"/bin/pkgman", "install"};
+		if (!ask)
+			command.push_back("-y");
+	} else
 		command = {"pkexec", "pacman", "-U", "--noconfirm", "--"};
 #endif
 	command.insert(command.end(), files.begin(), files.end());
@@ -260,6 +266,101 @@ std::vector<std::string> RemoveCommand(const Platform& platform, const std::stri
 #endif
 	command.push_back(name);
 	return command;
+}
+
+#ifdef __HAIKU__
+#ifdef ABLYSS_PACKAGE_MANAGER_TEST_ADMIN
+static const char* const kAdministrative = ABLYSS_PACKAGE_MANAGER_TEST_ADMIN;
+#else
+static const char* const kAdministrative = "/boot/system/packages/administrative";
+#endif
+
+static bool FinishedDownload(const std::string& path)
+{
+	const int file = open(path.c_str(), O_RDONLY);
+	if (file < 0)
+		return false;
+	bool finished = false;
+	const ssize_t got = fs_read_attr(file, "Meta:DownloadCompleted", B_BOOL_TYPE, 0, &finished, sizeof(finished));
+	close(file);
+	return got == static_cast<ssize_t>(sizeof(finished)) && finished;
+}
+#endif
+
+std::vector<std::string> Leftovers(const std::string& plan)
+{
+	std::vector<std::string> found;
+#ifdef __HAIKU__
+	// "    install package name-version from repository HaikuPorts"
+	std::vector<std::string> wanted;
+	const std::string mark = "install package ";
+	for (size_t at = plan.find(mark); at != std::string::npos; at = plan.find(mark, at + 1)) {
+		const size_t start = at + mark.size();
+		const size_t end = plan.find(" from repository ", start);
+		if (end == std::string::npos || plan.find('\n', start) < end)
+			continue;
+		const std::string package = plan.substr(start, end - start);
+		bool plain = !package.empty();
+		for (const char c : package)
+			plain = plain && (isalnum(static_cast<unsigned char>(c)) || strchr("._+-~", c) != nullptr);
+		if (plain)
+			wanted.push_back(package + "-");
+	}
+	DIR* folders = opendir(kAdministrative);
+	if (folders == nullptr)
+		return found;
+	while (const dirent* folder = readdir(folders)) {
+		if (folder->d_name[0] == '.')
+			continue;
+		const std::string path = std::string(kAdministrative) + "/" + folder->d_name;
+		DIR* inside = opendir(path.c_str());
+		if (inside == nullptr)
+			continue;
+		while (const dirent* entry = readdir(inside)) {
+			const std::string name = entry->d_name;
+			for (const std::string& start : wanted) {
+				// (after the version come only the architecture and ".hpkg")
+				if (name.size() > start.size() + 5 && name.compare(0, start.size(), start) == 0
+					&& name.compare(name.size() - 5, 5, ".hpkg") == 0 && name.find('-', start.size()) == std::string::npos
+					&& !FinishedDownload(path + "/" + name)) {
+					found.push_back(path + "/" + name);
+					break;
+				}
+			}
+		}
+		closedir(inside);
+	}
+	closedir(folders);
+#else
+	(void)plan;
+#endif
+	return found;
+}
+
+bool SetAside(const std::vector<std::string>& files, size_t& moved, std::string& folder, std::string& error)
+{
+	moved = 0;
+	const char* home = getenv("HOME");
+	folder = std::string(home != nullptr ? home : "/boot/home") + "/stale-packages";
+	mkdir(folder.c_str(), 0755);
+	for (const std::string& file : files) {
+		const size_t name = file.rfind('/');
+		const size_t parent = name == std::string::npos || name == 0 ? std::string::npos : file.rfind('/', name - 1);
+		if (parent == std::string::npos)
+			continue;
+		// (the folder it came from stays part of its name, so that it can be put back)
+		const std::string base = folder + "/" + file.substr(parent + 1, name - parent - 1) + "_" + file.substr(name + 1);
+		std::string to = base;
+		struct stat info;
+		for (int n = 1; lstat(to.c_str(), &info) == 0; n++)
+			to = base + "." + std::to_string(n);
+		if (rename(file.c_str(), to.c_str()) != 0) {
+			error = file + " could not be moved: " + strerror(errno);
+			return false;
+		}
+		moved++;
+	}
+	return true;
 }
 
 std::string CacheFolder()
