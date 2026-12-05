@@ -186,6 +186,19 @@ private:
 	bool fUpdate = false;
 };
 
+// (each row's state is drawn against the right edge: when the width changes all of the list is drawn again, or the old
+// text stays where it was)
+class AppList : public BListView {
+public:
+	explicit AppList(const char* name) : BListView(name) {}
+
+	void FrameResized(float width, float height) override
+	{
+		BListView::FrameResized(width, height);
+		Invalidate();
+	}
+};
+
 // (the text is wrapped to the width the view really has)
 class WrappedText : public BTextView {
 public:
@@ -246,7 +259,7 @@ public:
 		: BWindow(BRect(0, 0, 80 * be_plain_font->Size(), 50 * be_plain_font->Size()), "Linux Haiku Package Manager",
 			B_TITLED_WINDOW, B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE)
 	{
-		fList = new BListView("apps");
+		fList = new AppList("apps");
 		fList->SetSelectionMessage(new BMessage(kSelected));
 		BScrollView* listScroll = new BScrollView("apps scroll", fList, 0, false, true);
 		listScroll->SetExplicitMinSize(BSize(26 * be_plain_font->Size(), B_SIZE_UNSET));
