@@ -1,26 +1,26 @@
-# Linux Haiku Package Manager
+# Ablyss Package Manager
 
-Installs and updates ablyssx74's own apps on Arch Linux / CachyOS and on Haiku, and shows what changed before an update.
+Installs and updates ablyssx74's own apps on Arch Linux / CachyOS and on Haiku, and shows what changed before an update. Installed apps can be opened and uninstalled from it.
 
 It lists the apps in `catalog.json` that run on the system it is on. For each one it looks at the releases of the app's
 GitHub repository for a package for that system, compares it with the installed version, and installs it after checking
 the download against the SHA-256 that GitHub gives.
 
 Linux has a Qt 6 window, Haiku a window made with its own kits; both use the same code underneath (`src/core`).
-Releases carry a package for each: `lhpm` for Haiku (64 and 32 bit), `lhpm-git` for Arch Linux / CachyOS.
+Releases carry a package for each: `ablyss_package_manager` for Haiku (64 and 32 bit), `ablyss-package-manager-git` for Arch Linux / CachyOS.
 
 ## Linux
 
     cmake -B build && cmake --build build
-    build/lhpm           # the window
-    build/lhpm --list    # the same, as text
+    build/ablyss-package-manager           # the window
+    build/ablyss-package-manager --list    # the same, as text
 
 Needs Qt 6, libcurl and OpenSSL. As a package: `cd linux && makepkg -si`.
 
 ## Haiku
 
-    make -f Makefile.haiku            # build/lhpm
-    make -f Makefile.haiku package    # build/lhpm-<version>-1-<arch>.hpkg
+    make -f Makefile.haiku            # build/AblyssPackageManager
+    make -f Makefile.haiku package    # build/ablyss_package_manager-<version>-1-<arch>.hpkg
 
 Needs `curl_devel` and `openssl3_devel`.
 
@@ -37,7 +37,7 @@ Linux packages should be built for any x86-64 processor (not with `-march=native
 
 ## The icon
 
-`art/makeicon.py art/Person.hvif art` draws it: `lhpm.hvif` for Haiku, and `lhpm.svg` made from that. The person is
+`art/makeicon.py art/Person.hvif art` draws it: `ablyss-package-manager.hvif` for Haiku, and `ablyss-package-manager.svg` made from that. The person is
 Haiku's Person icon; the box and the penguin are drawn by the script.
 
 ## The catalog
@@ -48,4 +48,4 @@ own) on what it is and does, its repository (one of ablyssx74's; others are igno
     {"id": "cricket", "name": "Cricket", "description": "Multi-server IRC client", "repo": "ablyssx74/cricket",
      "targets": {"arch": {"package": "cricket-irc-git"}, "haiku": {"package": "cricket"}}}
 
-`"arches": ["x86_64"]` in a target keeps an app off 32 bit systems.
+`"arches": ["x86_64"]` in a target keeps an app off 32 bit systems, and `"noopen": true` leaves its Open button off.

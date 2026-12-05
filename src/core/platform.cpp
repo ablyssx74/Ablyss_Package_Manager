@@ -11,6 +11,15 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+
+#ifdef __HAIKU__
+#include <TypeConstants.h>
+#include <fs_attr.h>
+#endif
+#include <fcntl.h>
+#include <limits.h>
+#include <unistd.h>
 
 namespace lhpm {
 
@@ -101,6 +110,158 @@ std::vector<std::string> InstallCommand(const Platform& platform, const std::vec
 	return command;
 }
 
+// the package file that is installed (Haiku): its name in one of the two package folders
+static bool InstalledFile(const Platform& platform, const std::string& package, PackageFile& found, std::string& fileName,
+	bool& home)
+{
+	const char* folders[] = {"/boot/system/packages", "/boot/home/config/packages"};
+	bool any = false;
+	for (int i = 0; i < 2; i++) {
+		DIR* dir = opendir(folders[i]);
+		if (dir == nullptr)
+			continue;
+		while (const dirent* entry = readdir(dir)) {
+			PackageFile file;
+			if (ParsePackageFile(entry->d_name, platform.suffix, file) && strcasecmp(file.name.c_str(), package.c_str()) == 0
+				&& (!any || CompareVersions(file.version, found.version) > 0)) {
+				any = true;
+				found = file;
+				fileName = entry->d_name;
+				home = i == 1;
+			}
+		}
+		closedir(dir);
+	}
+	return any;
+}
+
+bool InstalledAs(const Platform& platform, const std::string& package, std::string& name, bool& home)
+{
+	home = false;
+	if (!IsPackageName(package))
+		return false;
+	if (platform.target == "haiku") {
+		PackageFile found;
+		std::string file;
+		if (!InstalledFile(platform, package, found, file, home))
+			return false;
+		name = found.name;
+		return IsPackageName(name);
+	}
+	name = package;
+	return !InstalledVersion(platform, package).empty();
+}
+
+#ifdef __HAIKU__
+// whether a file belongs to the package whose file is named: packagefs says so in an attribute of every file
+static bool FromPackage(const std::string& path, const std::string& packageFile)
+{
+	const int file = open(path.c_str(), O_RDONLY);
+	if (file < 0)
+		return false;
+	char value[B_PATH_NAME_LENGTH] = {};
+	const ssize_t got = fs_read_attr(file, "SYS:PACKAGE_FILE", B_STRING_TYPE, 0, value, sizeof(value) - 1);
+	close(file);
+	return got > 0 && packageFile == value;
+}
+
+// the first program in a folder that belongs to the package (a link is followed)
+static std::string ProgramIn(const std::string& folder, const std::string& packageFile, const std::string& package)
+{
+	DIR* dir = opendir(folder.c_str());
+	if (dir == nullptr)
+		return "";
+	std::string best;
+	while (const dirent* entry = readdir(dir)) {
+		if (entry->d_name[0] == '.')
+			continue;
+		const std::string path = folder + "/" + entry->d_name;
+		char real[PATH_MAX];
+		struct stat info;
+		if (realpath(path.c_str(), real) == nullptr || stat(real, &info) != 0 || !S_ISREG(info.st_mode)
+			|| (info.st_mode & 0111) == 0 || !FromPackage(real, packageFile))
+			continue;
+		// (of several, the one named like the package; failing that the first by name, whatever order they are read in)
+		if (strcasecmp(entry->d_name, package.c_str()) == 0) {
+			best = real;
+			break;
+		}
+		if (best.empty() || strcasecmp(real, best.c_str()) < 0)
+			best = real;
+	}
+	closedir(dir);
+	return best;
+}
+#endif
+
+std::string LaunchTarget(const Platform& platform, const std::string& package)
+{
+	if (!IsPackageName(package))
+		return "";
+#ifdef __HAIKU__
+	PackageFile found;
+	std::string file;
+	bool home = false;
+	if (!InstalledFile(platform, package, found, file, home))
+		return "";
+	const std::string root = home ? "/boot/home/config" : "/boot/system";
+	std::string program = ProgramIn(root + "/data/deskbar/menu/Applications", file, package);
+	if (program.empty())
+		program = ProgramIn(root + "/apps", file, package);
+	return program;
+#else
+	(void)platform;
+	FILE* pipe = popen(("LC_ALL=C pacman -Qlq -- " + package + " 2>/dev/null").c_str(), "r");
+	if (pipe == nullptr)
+		return "";
+	std::string shown, hidden;
+	char line[PATH_MAX];
+	while (fgets(line, sizeof(line), pipe) != nullptr) {
+		std::string path(line, strcspn(line, "\r\n"));
+		const std::string folder = "/usr/share/applications/";
+		if (path.compare(0, folder.size(), folder) != 0 || path.size() < folder.size() + 9
+			|| path.compare(path.size() - 8, 8, ".desktop") != 0)
+			continue;
+		FILE* entry = fopen(path.c_str(), "r");
+		if (entry == nullptr)
+			continue;
+		bool noDisplay = false;
+		char text[4096];
+		while (fgets(text, sizeof(text), entry) != nullptr)
+			noDisplay = noDisplay || strncmp(text, "NoDisplay=true", 14) == 0;
+		fclose(entry);
+		std::string& slot = noDisplay ? hidden : shown;
+		if (slot.empty())
+			slot = path;
+	}
+	pclose(pipe);
+	return shown.empty() ? hidden : shown;
+#endif
+}
+
+std::vector<std::string> RemoveCommand(const Platform& platform, const std::string& name, bool home, bool ask)
+{
+	std::vector<std::string> command;
+#ifdef LHPM_TEST_REMOVE
+	(void)platform;
+	command = {LHPM_TEST_REMOVE, ask ? "ask" : "remove"};
+	(void)home;
+#else
+	if (platform.target == "haiku") {
+		command = {"/bin/pkgman", "uninstall"};
+		if (home)
+			command.push_back("-H");
+		if (!ask)
+			command.push_back("-y");
+	} else if (ask)
+		command = {"pacman", "-R", "--print", "--print-format", "%n", "--"};
+	else
+		command = {"pkexec", "pacman", "-R", "--noconfirm", "--"};
+#endif
+	command.push_back(name);
+	return command;
+}
+
 std::string CacheFolder()
 {
 	const char* home = getenv("HOME");
@@ -115,7 +276,7 @@ std::string CacheFolder()
 		folder += "/.cache";
 #endif
 	mkdir(folder.c_str(), 0700);
-	folder += "/lhpm";
+	folder += "/ablyss-package-manager";
 	mkdir(folder.c_str(), 0700);
 	return folder;
 }

@@ -1,5 +1,5 @@
 """The package manager's icon: an open cardboard box with a Linux penguin and the Haiku Person in it.
-Writes lhpm.hvif (Haiku's vector icon) and lhpm.svg (made from the .hvif, so that the two are the same drawing).
+Writes ablyss-package-manager.hvif (Haiku's vector icon) and ablyss-package-manager.svg (made from the .hvif, so that the two are the same drawing).
 usage: makeicon.py <Person.hvif> <output folder>"""
 import re, struct, sys
 import hvif2svg
@@ -135,7 +135,7 @@ for closed, pts in paths:
     for p, i, o in pts: out += b''.join(coord(v) for v in p + i + o)
 out += bytes([len(shapes)]) + body
 
-open(sys.argv[2] + '/lhpm.hvif', 'wb').write(out)
+open(sys.argv[2] + '/ablyss-package-manager.hvif', 'wb').write(out)
 defs, drawn = hvif2svg.svg(out, 'g')
-open(sys.argv[2] + '/lhpm.svg', 'w').write('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">\n<defs>%s</defs>\n%s\n</svg>\n' % (defs, drawn))
+open(sys.argv[2] + '/ablyss-package-manager.svg', 'w').write('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">\n<defs>%s</defs>\n%s\n</svg>\n' % (defs, drawn))
 print('%d shapes, %d styles, %d paths, %d bytes' % (len(shapes), len(styles), len(paths), len(out)))

@@ -1,13 +1,14 @@
-// The Linux window (Qt 6) of the Linux Haiku Package Manager. Everything that is not a window is in ../core.
+// The Linux window (Qt 6) of the Ablyss Package Manager. Everything that is not a window is in ../core.
 //
-//     lhpm              the window
-//     lhpm --list       what the window would show, as text
+//     ablyss-package-manager              the window
+//     ablyss-package-manager --list       what the window would show, as text
 #include "manager.h"
 #include "net.h"
 
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -15,6 +16,7 @@
 #include <QHeaderView>
 #include <QIcon>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QProcess>
@@ -32,7 +34,7 @@
 #include <vector>
 
 #ifndef LHPM_DATA_DIR
-#define LHPM_DATA_DIR "/usr/share/lhpm"
+#define LHPM_DATA_DIR "/usr/share/ablyss-package-manager"
 #endif
 
 using namespace lhpm;
@@ -64,7 +66,7 @@ class Window : public QWidget {
 public:
 	explicit Window(const std::string& catalog) : fCatalog(catalog)
 	{
-		setWindowTitle("Linux Haiku Package Manager");
+		setWindowTitle("Ablyss Package Manager");
 		resize(940, 580);
 
 		fList = new QTreeWidget;
@@ -95,11 +97,15 @@ public:
 		fPage = new QPushButton("Release Page");
 		fRefresh = new QPushButton("Check Again");
 		fAction = new QPushButton("Install");
+		fOpen = new QPushButton("Open");
+		fRemove = new QPushButton("Uninstall");
 
 		auto* buttons = new QHBoxLayout;
 		buttons->addWidget(fRefresh);
 		buttons->addStretch();
 		buttons->addWidget(fPage);
+		buttons->addWidget(fRemove);
+		buttons->addWidget(fOpen);
 		buttons->addWidget(fAction);
 
 		auto* right = new QWidget;
@@ -131,6 +137,8 @@ public:
 		connect(fList, &QTreeWidget::currentItemChanged, this, [this]() { Show(); });
 		connect(fRefresh, &QPushButton::clicked, this, [this]() { Load(true); });
 		connect(fAction, &QPushButton::clicked, this, [this]() { Install(); });
+		connect(fOpen, &QPushButton::clicked, this, [this]() { Open(); });
+		connect(fRemove, &QPushButton::clicked, this, [this]() { Remove(); });
 		connect(fPage, &QPushButton::clicked, this, [this]() {
 			const int i = Selected();
 			if (i >= 0 && Q(fStatus[i].offer.page).startsWith("https://"))
@@ -307,6 +315,124 @@ private:
 		fAction->setText(status.state == State::kUpdate ? "Update" : "Install");
 		fAction->setEnabled(have && wanted && !fBusy);
 		fPage->setEnabled(!offer.page.empty());
+		const bool installed = have && !status.installed.empty();
+		fRemove->setEnabled(installed && !fBusy);
+		// (the program itself is not offered: it is open)
+		fOpen->setEnabled(installed && !fInstalling && !fApps[i].noOpen && fApps[i].id != "ablyss-package-manager"
+			&& !LaunchTarget(fPlatform, fApps[i].package).empty());
+	}
+
+	// starts the program its .desktop file names
+	void Open()
+	{
+		const int i = Selected();
+		if (i < 0)
+			return;
+		QFile entry(Q(LaunchTarget(fPlatform, fApps[i].package)));
+		QString exec;
+		bool hidden = false, inEntry = false;
+		if (entry.open(QIODevice::ReadOnly)) {
+			while (!entry.atEnd()) {
+				const QString line = QString::fromUtf8(entry.readLine()).trimmed();
+				if (line.startsWith('['))
+					inEntry = line == "[Desktop Entry]";
+				else if (inEntry && line.startsWith("Exec="))
+					exec = line.mid(5);
+				else if (inEntry && line == "NoDisplay=true")
+					hidden = true;
+			}
+		}
+		QStringList words = QProcess::splitCommand(exec);
+		// (the places for files and addresses stay empty)
+		words.removeIf([](const QString& word) { return word.size() == 2 && word.startsWith('%'); });
+		if (words.isEmpty()) {
+			fProblem->setText(Q(fApps[i].name) + " has nothing that says how to open it.");
+			return;
+		}
+		const QString program = words.takeFirst();
+		// (a dock or a bar is not in any menu, and a second one beside the first is not wanted)
+		if (hidden && Running(QFileInfo(program).fileName())) {
+			fProblem->setText(Q(fApps[i].name) + " is already running.");
+			return;
+		}
+		if (!QProcess::startDetached(program, words))
+			fProblem->setText(Q(fApps[i].name) + " could not be started.");
+		else
+			fProblem->setText(Q(fApps[i].name) + " was started.");
+	}
+
+	static bool Running(const QString& name)
+	{
+		for (const QString& pid : QDir("/proc").entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+			QFile comm("/proc/" + pid + "/comm");
+			if (comm.open(QIODevice::ReadOnly) && QString::fromUtf8(comm.readAll()).trimmed() == name.left(15))
+				return true;
+		}
+		return false;
+	}
+
+	void Remove()
+	{
+		const int i = Selected();
+		if (i < 0 || fBusy)
+			return;
+		const App app = fApps[i];
+		std::string name;
+		bool home = false;
+		if (!InstalledAs(fPlatform, app.package, name, home))
+			return;
+		// pacman says what it would remove, or why it will not
+		const std::vector<std::string> ask = RemoveCommand(fPlatform, name, home, true);
+		QProcess plan;
+		plan.setProcessChannelMode(QProcess::MergedChannels);
+		QStringList arguments;
+		for (size_t n = 1; n < ask.size(); n++)
+			arguments << Q(ask[n]);
+		plan.start(Q(ask[0]), arguments);
+		if (!plan.waitForFinished(20000) || plan.exitStatus() != QProcess::NormalExit || plan.exitCode() != 0) {
+			fProblem->setText(Q(app.name) + " cannot be uninstalled:\n" + QString::fromUtf8(plan.readAll()).trimmed().right(600));
+			return;
+		}
+		const QString list = QString::fromUtf8(plan.readAll()).trimmed();
+		QMessageBox box(QMessageBox::Warning, "Uninstall", "Uninstall " + Q(app.name) + "?", QMessageBox::NoButton, this);
+		box.setInformativeText("These packages will be removed:\n" + list);
+		QPushButton* yes = box.addButton("Uninstall", QMessageBox::DestructiveRole);
+		box.setDefaultButton(box.addButton(QMessageBox::Cancel));
+		box.exec();
+		if (box.clickedButton() != yes || fBusy)
+			return;
+		Stop();
+		++fRound;
+		fInstalling = true;
+		fFailed = {};
+		Busy(true);
+		fList->setEnabled(false);
+		fProblem->setText("Uninstalling; the desktop may ask for your password…");
+		fProgress->setRange(0, 0);
+		fProgress->show();
+		const std::vector<std::string> command = RemoveCommand(fPlatform, name, home, false);
+		auto* process = new QProcess(this);
+		process->setProcessChannelMode(QProcess::MergedChannels);
+		QStringList removeArguments;
+		for (size_t n = 1; n < command.size(); n++)
+			removeArguments << Q(command[n]);
+		connect(process, &QProcess::errorOccurred, this, [this, app, process](QProcess::ProcessError e) {
+			if (e == QProcess::FailedToStart) {
+				Done(app, "It could not be started: " + process->errorString(), "");
+				process->deleteLater();
+			}
+		});
+		connect(process, &QProcess::finished, this, [this, app, name, process](int code, QProcess::ExitStatus how) {
+			const QString output = QString::fromUtf8(process->readAll()).trimmed();
+			process->deleteLater();
+			if (how == QProcess::NormalExit && code == 0)
+				Done(app, QString(), app.name + " was uninstalled.");
+			else if (code == 126 || code == 127)
+				Done(app, "Not uninstalled: permission was not given.", "");
+			else
+				Done(app, "Uninstalling failed:\n" + output.right(600) + "\n\nTo do it by hand:  sudo pacman -R " + Q(name), "");
+		});
+		process->start(Q(command[0]), removeArguments);
 	}
 
 	void Install()
@@ -406,14 +532,15 @@ private:
 		process->start(Q(command[0]), arguments);
 	}
 
-	void Done(const App& app, const QString& problem)
+	void Done(const App& app, const QString& problem, const std::string& said = "")
 	{
 		fInstalling = false;
 		fProgress->hide();
 		fList->setEnabled(true);
 		fFailed = {app.id, problem.toStdString()};
 		if (problem.isEmpty())
-			fFailed.second = app.name + " was installed. A copy that is running keeps the old version until it is restarted.";
+			fFailed.second = !said.empty() ? said
+				: app.name + " was installed. A copy that is running keeps the old version until it is restarted.";
 		fBusy = false;
 		Load(false);
 	}
@@ -442,6 +569,8 @@ private:
 	QPushButton* fPage;
 	QPushButton* fRefresh;
 	QPushButton* fAction;
+	QPushButton* fOpen;
+	QPushButton* fRemove;
 };
 
 static int List(const char* program)
@@ -484,10 +613,10 @@ int main(int argc, char** argv)
 		return List(argv[0]);
 	}
 	QApplication application(argc, argv);
-	QApplication::setApplicationName("lhpm");
-	QApplication::setDesktopFileName("lhpm");
+	QApplication::setApplicationName("ablyss-package-manager");
+	QApplication::setDesktopFileName("ablyss-package-manager");
 	// (the installed icon; beside the program in a build folder)
-	QApplication::setWindowIcon(QIcon::fromTheme("lhpm", QIcon(QFileInfo(QString::fromLocal8Bit(argv[0])).absolutePath() + "/lhpm.svg")));
+	QApplication::setWindowIcon(QIcon::fromTheme("ablyss-package-manager", QIcon(QFileInfo(QString::fromLocal8Bit(argv[0])).absolutePath() + "/ablyss-package-manager.svg")));
 	Window window(InstalledCatalog(argv[0]));
 	window.show();
 	return application.exec();

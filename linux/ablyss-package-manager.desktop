@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Linux Haiku Package Manager
+Name=Ablyss Package Manager
 Comment=Install and update ablyssx74's apps
-Exec=lhpm
-Icon=lhpm
+Exec=ablyss-package-manager
+Icon=ablyss-package-manager
 Terminal=false
 Categories=System;PackageManager;Qt;

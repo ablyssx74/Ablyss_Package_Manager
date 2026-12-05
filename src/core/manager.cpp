@@ -20,7 +20,7 @@ static const char* const kDownloads = LHPM_TEST_API "/";
 #else
 static const char* const kApi = "https://api.github.com/repos/";
 static const char* const kCatalogUrl
-	= "https://raw.githubusercontent.com/ablyssx74/Linux-Haiku-Package-Mananger/main/catalog.json";
+	= "https://raw.githubusercontent.com/ablyssx74/Ablyss_Package_Manager/main/catalog.json";
 static const char* const kDownloads = "https://github.com/";
 #endif
 static const char* const kOwner = "ablyssx74/";
@@ -79,12 +79,14 @@ bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<
 		App app;
 		app.id = entry["id"].String();
 		app.name = entry["name"].String();
-		app.description = entry["description"].String();
+		app.description
+			= target["description"].String().empty() ? entry["description"].String() : target["description"].String();
 		// (a system may have words of its own for it)
 		app.about = target["about"].String().empty() ? entry["about"].String() : target["about"].String();
 		app.repo = entry["repo"].String();
 		app.package = target["package"].String();
 		app.prereleases = target["prereleases"].Bool();
+		app.noOpen = target["noopen"].Bool();
 		if (target["needs"].IsArray()) {
 			for (const Json& need : target["needs"].Items())
 				app.needs.push_back(need.String());

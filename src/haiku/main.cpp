@@ -1,8 +1,8 @@
-// The Haiku window of the Linux Haiku Package Manager, made with Haiku's own kits. Everything that is not a window is in
+// The Haiku window of the Ablyss Package Manager, made with Haiku's own kits. Everything that is not a window is in
 // ../core.
 //
-//     lhpm              the window
-//     lhpm --list       what the window would show, as text
+//     AblyssPackageManager              the window
+//     AblyssPackageManager --list       what the window would show, as text
 #include "manager.h"
 #include "net.h"
 
@@ -44,7 +44,7 @@ using namespace lhpm;
 
 namespace {
 
-const char* const kSignature = "application/x-vnd.ablyss-lhpm";
+const char* const kSignature = "application/x-vnd.ablyss-packagemanager";
 
 enum {
 	kSelected = 'selc',
@@ -56,7 +56,10 @@ enum {
 	kLooked = 'lkdd',		// ... that was all
 	kProgress = 'prog',		// ... of a download
 	kInstalling = 'isng',	// ... the download is good, the installer runs
-	kDone = 'done'			// ... an installation ended
+	kDone = 'done',			// ... an installation ended
+	kOpen = 'open',
+	kRemove = 'rmve',
+	kPlan = 'plan'			// what removing would take away
 };
 
 // what the worker hands over with a message (the window that takes the message out owns it)
@@ -68,7 +71,7 @@ struct News {
 
 std::string DataCatalog()
 {
-	const char* installed = "/boot/system/data/lhpm/catalog.json";
+	const char* installed = "/boot/system/data/ablyss_package_manager/catalog.json";
 	if (access(installed, R_OK) == 0)
 		return installed;
 	app_info info;
@@ -91,11 +94,11 @@ const char* StateText(const Status& status)
 	}
 }
 
-// Runs the installer and waits for it; what it said comes back. It gets no input, so that a question it should ask ends
-// it instead of leaving it waiting.
+// Runs the installer and waits for it; what it said comes back. Its input is only what is given here, so that a question
+// it should ask beyond that ends it instead of leaving it waiting.
 // It is started with load_image(), which makes no copy of this program first: with posix_spawn() the copy of a program
 // that has several threads could hang on a lock before it ever became the installer, and the window waited for ever.
-bool RunCommand(const std::vector<std::string>& command, std::string& output)
+bool RunCommand(const std::vector<std::string>& command, std::string& output, const char* input = nullptr)
 {
 	int ends[2];
 	if (command.empty() || pipe(ends) != 0)
@@ -113,7 +116,17 @@ bool RunCommand(const std::vector<std::string>& command, std::string& output)
 		if (kept[i] >= 0)
 			fcntl(kept[i], F_SETFD, FD_CLOEXEC);
 	}
-	const int nothing = open("/dev/null", O_RDONLY);
+	int nothing = -1;
+	if (input != nullptr) {
+		int given[2];
+		if (pipe(given) == 0) {
+			(void)!write(given[1], input, strlen(input));		// (a few bytes: the pipe holds them)
+			close(given[1]);
+			nothing = given[0];
+		}
+	}
+	if (nothing < 0)
+		nothing = open("/dev/null", O_RDONLY);
 	dup2(nothing, 0);
 	dup2(ends[1], 1);
 	dup2(ends[1], 2);
@@ -256,7 +269,7 @@ BStringView* Line(const char* name)
 class MainWindow : public BWindow {
 public:
 	MainWindow()
-		: BWindow(BRect(0, 0, 80 * be_plain_font->Size(), 50 * be_plain_font->Size()), "Linux Haiku Package Manager",
+		: BWindow(BRect(0, 0, 80 * be_plain_font->Size(), 50 * be_plain_font->Size()), "Ablyss Package Manager",
 			B_TITLED_WINDOW, B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE)
 	{
 		fList = new AppList("apps");
@@ -287,6 +300,8 @@ public:
 		fRefresh = new BButton("Check again", new BMessage(kRefresh));
 		fPage = new BButton("Release page", new BMessage(kPage));
 		fAction = new BButton("Install", new BMessage(kInstall));
+		fOpen = new BButton("Open", new BMessage(kOpen));
+		fRemove = new BButton("Uninstall", new BMessage(kRemove));
 		fSummary = Line("summary");
 
 		BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
@@ -309,6 +324,8 @@ public:
 						.Add(fRefresh)
 						.AddGlue()
 						.Add(fPage)
+						.Add(fRemove)
+						.Add(fOpen)
 						.Add(fAction)
 					.End()
 				.End()
@@ -349,6 +366,15 @@ public:
 				break;
 			case kInstall:
 				Install();
+				break;
+			case kOpen:
+				Open();
+				break;
+			case kRemove:
+				AskRemove();
+				break;
+			case kPlan:
+				Remove(message);
 				break;
 			case kPage: {
 				const int32 i = Selected();
@@ -541,6 +567,129 @@ private:
 			&& (status.state == State::kNotInstalled || status.state == State::kUpdate));
 		fPage->SetEnabled(!offer.page.empty());
 		fRefresh->SetEnabled(!fBusy);
+		const bool present = have && !status.installed.empty();
+		fRemove->SetEnabled(present && !fBusy);
+		fOpen->SetEnabled(present && !fInstalling && CanOpen(fApps[i]));
+	}
+
+	// (the program itself is not offered: it is open)
+	bool CanOpen(const App& app) const
+	{
+		return !app.noOpen && app.id != "ablyss-package-manager" && !LaunchTarget(fPlatform, app.package).empty();
+	}
+
+	void Open()
+	{
+		const int32 i = Selected();
+		if (i < 0)
+			return;
+		const std::string program = LaunchTarget(fPlatform, fApps[i].package);
+		entry_ref ref;
+		status_t result = program.empty() ? B_ENTRY_NOT_FOUND : get_ref_for_path(program.c_str(), &ref);
+		if (result == B_OK)
+			result = be_roster->Launch(&ref);
+		if (result != B_OK && result != B_ALREADY_RUNNING)
+			Put(fProblem, fApps[i].name + " could not be opened: " + strerror(result));
+	}
+
+	// first asks pkgman what removing the app would take with it
+	void AskRemove()
+	{
+		const int32 i = Selected();
+		if (i < 0 || fBusy)
+			return;
+		const App app = fApps[i];
+		std::string name;
+		bool home = false;
+		if (!InstalledAs(fPlatform, app.package, name, home))
+			return;
+		Stop();
+		fBusy = true;
+		fInstalling = true;
+		fFailedApp.clear();
+		Show_();
+		Put(fProblem, "Looking at what removing it would take away" B_UTF8_ELLIPSIS);
+		const int32 round = ++fRound;
+		const BMessenger to(this);
+		const Platform platform = fPlatform;
+		fWorker = std::thread([app, name, home, round, to, platform]() {
+			std::string output;
+			RunCommand(RemoveCommand(platform, name, home, true), output, "no\n");
+			// "    uninstall package name-version", one line for each
+			std::string list;
+			const std::string mark = "uninstall package ";
+			for (size_t at = output.find(mark); at != std::string::npos; at = output.find(mark, at + 1)) {
+				const size_t start = at + mark.size();
+				const size_t end = output.find_first_of("\r\n", start);
+				list += "\n    " + output.substr(start, end == std::string::npos ? std::string::npos : end - start);
+			}
+			BMessage message(kPlan);
+			message.AddInt32("round", round);
+			message.AddString("app", app.id.c_str());
+			message.AddString("name", name.c_str());
+			message.AddBool("home", home);
+			message.AddString("list", list.c_str());
+			if (output.size() > 600)
+				output.erase(0, output.size() - 600);
+			message.AddString("output", output.c_str());
+			Send(to, message);
+		});
+	}
+
+	// shows what would go and removes it if that is what is wanted
+	void Remove(BMessage* plan)
+	{
+		const std::string id = plan->GetString("app", "");
+		const std::string name = plan->GetString("name", "");
+		const std::string list = plan->GetString("list", "");
+		const bool home = plan->GetBool("home", false);
+		std::string title = name;
+		for (const App& app : fApps) {
+			if (app.id == id)
+				title = app.name;
+		}
+		bool go = false;
+		if (!list.empty()) {
+			BString question;
+			question.SetToFormat("Uninstall %s?\n\nThese packages will be removed:%s", title.c_str(), list.c_str());
+			if (id == "snaketracker")
+				question << "\n\nRestart the computer afterwards to be back on Haiku's own Tracker and Deskbar.";
+			BAlert* alert = new BAlert("uninstall", question.String(), "Cancel", "Uninstall", nullptr, B_WIDTH_AS_USUAL,
+				B_WARNING_ALERT);
+			alert->SetShortcut(0, B_ESCAPE);
+			go = alert->Go() == 1;
+		}
+		if (!go) {
+			fInstalling = false;
+			fBusy = false;
+			if (list.empty()) {
+				fFailedApp = id;
+				fFailedText = std::string("It could not be worked out what would be removed. To do it by hand:  pkgman uninstall ")
+					+ name + "\n" + plan->GetString("output", "");
+			}
+			Look(false);
+			return;
+		}
+		Stop();
+		Put(fProblem, "Uninstalling" B_UTF8_ELLIPSIS);
+		const int32 round = ++fRound;
+		const BMessenger to(this);
+		const Platform platform = fPlatform;
+		fWorker = std::thread([id, name, title, home, round, to, platform]() {
+			std::string output, text;
+			if (RunCommand(RemoveCommand(platform, name, home, false), output))
+				text = title + " was uninstalled.";
+			else {
+				if (output.size() > 600)
+					output.erase(0, output.size() - 600);
+				text = "Uninstalling failed. To do it by hand:  pkgman uninstall " + name + "\n" + output;
+			}
+			BMessage done(kDone);
+			done.AddInt32("round", round);
+			done.AddString("app", id.c_str());
+			done.AddString("text", text.c_str());
+			Send(to, done);
+		});
 	}
 
 	void Install()
@@ -662,6 +811,8 @@ private:
 	BButton* fRefresh;
 	BButton* fPage;
 	BButton* fAction;
+	BButton* fOpen;
+	BButton* fRemove;
 };
 
 class Application : public BApplication {

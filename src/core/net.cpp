@@ -49,7 +49,7 @@ bool Perform(const std::string& url, Transfer& transfer, std::string& error)
 	curl_slist* headers = curl_slist_append(nullptr, "Accept: application/vnd.github+json, */*");
 	curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
 	curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-	curl_easy_setopt(curl, CURLOPT_USERAGENT, "lhpm");
+	curl_easy_setopt(curl, CURLOPT_USERAGENT, "ablyss-package-manager");
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
 	curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 8L);
 #ifndef LHPM_TEST_API

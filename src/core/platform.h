@@ -25,6 +25,18 @@ std::string InstalledVersion(const Platform& platform, const std::string& packag
 // The command that installs downloaded package files together (asks for permission by itself where one is needed)
 std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files);
 
+// The name an installed package goes by on this system, and whether it is installed for this user only (Haiku's home).
+// false: not installed.
+bool InstalledAs(const Platform& platform, const std::string& package, std::string& name, bool& home);
+
+// What opens an installed package: on Haiku the program (its entry in the Deskbar's menu, or its file in apps), on
+// Linux its .desktop file. Empty if the package has nothing to open.
+std::string LaunchTarget(const Platform& platform, const std::string& package);
+
+// The command that removes an installed package. With ask set it only tells what it would remove: on Haiku pkgman is
+// then to be answered "no", on Linux it lists the names.
+std::vector<std::string> RemoveCommand(const Platform& platform, const std::string& name, bool home, bool ask);
+
 // Where downloads and GitHub's answers are kept (made if it is not there)
 std::string CacheFolder();
 

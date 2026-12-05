@@ -1,6 +1,6 @@
 build/
 linux/src/
 linux/pkg/
-linux/lhpm/
+linux/ablyss-package-manager/
 *.pkg.tar.zst
 *.hpkg
