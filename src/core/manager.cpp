@@ -86,6 +86,7 @@ bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<
 		app.repo = entry["repo"].String();
 		app.package = target["package"].String();
 		app.prereleases = target["prereleases"].Bool();
+		app.notes = target["notes"].String();
 		app.noOpen = target["noopen"].Bool();
 		if (target["needs"].IsArray()) {
 			for (const Json& need : target["needs"].Items())
@@ -182,15 +183,25 @@ Status Judge(const std::string& releases, const App& app, const Platform& platfo
 		status.state = order > 0 ? State::kUpdate : order < 0 ? State::kNewer : State::kCurrent;
 	}
 
-	// what changed: every release between the installed version and the one offered, newest first
-	for (const Found& one : found) {
+	// what changed: every version between the installed one and the one offered, newest first
+	for (size_t i = 0; i < found.size() && app.notes.empty(); i++) {
+		const Found& one = found[i];
 		const bool between = status.state == State::kUpdate && CompareVersions(one.offer.version, installed) > 0;
 		if (!between && one.offer.version != status.offer.version)
+			continue;
+		// (a file that did not change may be attached to release after release: its notes are those of the release that
+		// brought it, the oldest that has it)
+		bool older = false;
+		for (size_t n = i + 1; n < found.size(); n++)
+			older = older || CompareVersions(found[n].offer.version, one.offer.version) == 0;
+		if (older)
 			continue;
 		if (!status.offer.notes.empty())
 			status.offer.notes += "\n\n";
 		status.offer.notes += one.offer.tag + "\n\n" + (one.body.empty() ? "(no notes with this release)" : one.body);
 	}
+	if (!app.notes.empty())
+		status.offer.notes = app.notes;
 	return status;
 }
 

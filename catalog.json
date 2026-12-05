@@ -61,7 +61,7 @@
      "description": "Recognition add-on for SnakeTracker",
      "about": "An optional extra for SnakeTracker. It recognizes what is in your wallpaper, so that the animated doodles walk on the ground, float on water and pass behind people and buildings.",
      "repo": "ablyssx74/haiku",
-     "targets": {"haiku": {"package": "snaketracker_scenemap", "noopen": true, "arches": ["x86_64"]}}},
+     "targets": {"haiku": {"package": "snaketracker_scenemap", "noopen": true, "notes": "This optional package comes along with SnakeTracker's releases and only changes now and then. What is new in SnakeTracker is shown under SnakeTracker.", "arches": ["x86_64"]}}},
     {"id": "xfwm-decorators",
      "name": "XFWM window decorators",
      "description": "Window frames made from xfwm4 themes",
