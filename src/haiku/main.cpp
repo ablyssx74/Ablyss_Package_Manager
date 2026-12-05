@@ -15,6 +15,7 @@
 #include <ListItem.h>
 #include <ListView.h>
 #include <Messenger.h>
+#include <OS.h>
 #include <Path.h>
 #include <Roster.h>
 #include <ScrollView.h>
@@ -45,6 +46,14 @@ using namespace ablyss_package_manager;
 namespace {
 
 const char* const kSignature = "application/x-vnd.ablyss-packagemanager";
+
+// The programs that can be restarted from here once they have been installed
+const char* const kDockSignature = "application/x-vnd.hdesktop";
+const char* const kDockFile = "/boot/system/apps/hdesktop";
+const char* const kSnakeSignature = "application/x-vnd.snaketracker-server";
+// (what SnakeTracker's server is told, as its own update window tells it: snaketracker_server.cpp)
+const uint32 kSnakeHandled = 'SnUH';	// an installation is looked after: it is not to ask about the changed package itself
+const uint32 kSnakeRestart = 'SnUA';	// the answer to its question, which restarts Tracker, the Deskbar and the server
 
 enum {
 	kSelected = 'selc',
@@ -421,7 +430,9 @@ public:
 				fProgress->Hide();
 				fFailedApp = message->GetString("app", "");
 				fFailedText = message->GetString("text", "");
-				if (!Fix(message))
+				if (Fix(message))
+					break;
+				if (!message->GetBool("installed", false) || !OfferRestart(fFailedApp))
 					Look(false);
 				break;
 			default:
@@ -648,6 +659,80 @@ private:
 		return true;
 	}
 
+	// After an installation: asks whether the copy that is running may be restarted now, and does it.
+	// true: hDesktop is being restarted, and kDone comes again when that has ended.
+	bool OfferRestart(const std::string& id)
+	{
+		if (id == "snaketracker") {
+			const BMessenger server(kSnakeSignature);
+			if (!server.IsValid()) {
+				fFailedText = "SnakeTracker was installed. Restart the computer to use it.";
+				return false;
+			}
+			if (AskRestart("SnakeTracker was installed.\n\nTracker and the Deskbar (and the SnakeTracker server) still run what "
+					"was there before. Restart them now? Open Tracker windows will close.")) {
+				BMessage answer(kSnakeRestart);
+				answer.AddInt32("which", 1);
+				fFailedText = server.SendMessage(&answer, static_cast<BHandler*>(nullptr), 2000000) == B_OK
+					? "SnakeTracker was installed. Tracker and the Deskbar are restarting."
+					: "SnakeTracker was installed, but its server did not answer. Restart the computer to use the new version.";
+			}
+			return false;
+		}
+		if (id != "hdesktop")
+			return false;
+		const team_id running = be_roster->TeamFor(kDockSignature);
+		if (running < 0 || !AskRestart("hDesktop was installed.\n\nThe one that is running is still the old version. Restart "
+				"it now?"))
+			return false;
+		RestartDock(running);
+		return true;
+	}
+
+	static bool AskRestart(const char* question)
+	{
+		BAlert* alert = new BAlert("restart", question, "Later", "Restart now");
+		alert->SetShortcut(0, B_ESCAPE);
+		return alert->Go() == 1;
+	}
+
+	// asks hDesktop to quit (it puts the Deskbar back on its way out), waits for it and starts the new one
+	void RestartDock(team_id running)
+	{
+		Stop();
+		fBusy = true;
+		fInstalling = true;
+		fFailedApp.clear();
+		Show_();
+		Put(fProblem, "Restarting hDesktop" B_UTF8_ELLIPSIS);
+		const int32 round = ++fRound;
+		const BMessenger to(this);
+		fWorker = std::thread([running, round, to]() {
+			status_t error = B_OK;
+			BMessenger dock(kDockSignature, running, &error);
+			if (error == B_OK)
+				dock.SendMessage(B_QUIT_REQUESTED);
+			team_info info;
+			const bigtime_t until = system_time() + 15000000;
+			bool gone = false;
+			while (!(gone = get_team_info(running, &info) != B_OK) && system_time() < until)
+				snooze(200000);
+			const char* text = "hDesktop did not quit. Quit it and start it again to use the new version.";
+			if (gone) {
+				snooze(500000);
+				entry_ref ref;
+				text = get_ref_for_path(kDockFile, &ref) == B_OK && be_roster->Launch(&ref) == B_OK
+					? "hDesktop was installed and restarted."
+					: "hDesktop could not be started. Start it from the Applications menu.";
+			}
+			BMessage done(kDone);
+			done.AddInt32("round", round);
+			done.AddString("app", "hdesktop");
+			done.AddString("text", text);
+			Send(to, done);
+		});
+	}
+
 	// first asks pkgman what removing the app would take with it
 	void AskRemove()
 	{
@@ -823,18 +908,23 @@ private:
 				before += offers[n].size;
 				files.push_back(file);
 			}
+			bool installed = false;
 			if (!ok) {
 				text = error;
 			} else {
 				BMessage message(kInstalling);
 				message.AddInt32("round", round);
 				Send(to, message);
+				// (the question about restarting is asked here, once it is installed)
+				TellSnakeServer(app.id, true);
 				std::string output;
 				if (RunCommand(InstallCommand(platform, files), output)) {
+					installed = true;
 					for (const std::string& file : files)
 						unlink(file.c_str());
 					text = app.name + " was installed. A copy that is running keeps the old version until it is restarted.";
 				} else {
+					TellSnakeServer(app.id, false);
 					// was a download refused because of an old copy lying about?
 					if (platform.target == "haiku" && output.find("Failed to download package") != std::string::npos
 						&& output.find("Re-using download") != std::string::npos) {
@@ -862,8 +952,19 @@ private:
 			done.AddInt32("round", round);
 			done.AddString("app", app.id.c_str());
 			done.AddString("text", text.c_str());
+			done.AddBool("installed", installed);
 			Send(to, done);
 		});
+	}
+
+	static void TellSnakeServer(const std::string& id, bool handled)
+	{
+		const BMessenger server(kSnakeSignature);
+		if (id != "snaketracker" || !server.IsValid())
+			return;
+		BMessage message(kSnakeHandled);
+		message.AddBool("handled", handled);
+		server.SendMessage(&message, static_cast<BHandler*>(nullptr), 500000);
 	}
 
 	const Platform fPlatform = CurrentPlatform();

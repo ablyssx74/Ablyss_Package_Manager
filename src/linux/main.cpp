@@ -23,9 +23,13 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSplitter>
+#include <QStandardPaths>
+#include <QTimer>
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
+
+#include <signal.h>
 
 #include <atomic>
 #include <cstdio>
@@ -40,6 +44,12 @@
 using namespace ablyss_package_manager;
 
 static QString Q(const std::string& s) { return QString::fromStdString(s); }
+
+// (a test build may point this elsewhere)
+#ifndef ABLYSS_PACKAGE_MANAGER_DOCK
+#define ABLYSS_PACKAGE_MANAGER_DOCK "/usr/bin/hdesktop"
+#endif
+static const char* const kDockFile = ABLYSS_PACKAGE_MANAGER_DOCK;
 
 // the catalog that came with the program: installed, or beside it in a build folder
 static std::string InstalledCatalog(const char* program)
@@ -153,7 +163,7 @@ protected:
 	void closeEvent(QCloseEvent* event) override
 	{
 		// an installation is not cut off half way
-		if (fInstalling)
+		if (fInstalling || fRestarting)
 			event->ignore();
 		else
 			QWidget::closeEvent(event);
@@ -520,6 +530,8 @@ private:
 				for (const std::string& file : files)
 					QFile::remove(Q(file));
 				Done(app, QString());
+				if (app.id == "hdesktop")
+					OfferDockRestart();
 			} else if (code == 126 || code == 127) {
 				Done(app, "Not installed: permission was not given.");
 			} else {
@@ -530,6 +542,90 @@ private:
 			}
 		});
 		process->start(Q(command[0]), arguments);
+	}
+
+	// the hDesktop that is running from the installed file (replaced or not); 0: none
+	static qint64 RunningDock()
+	{
+		for (const QString& pid : QDir("/proc").entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+			const QString file = QFile::symLinkTarget("/proc/" + pid + "/exe");
+			if (file == kDockFile || file == QString(kDockFile) + " (deleted)")
+				return pid.toLongLong();
+		}
+		return 0;
+	}
+
+	// after an installation: asks whether the dock that is running may be restarted now, and does it
+	void OfferDockRestart()
+	{
+		const qint64 pid = RunningDock();
+		if (pid <= 0)
+			return;
+		QMessageBox box(QMessageBox::Question, "Restart hDesktop", "hDesktop was installed. Restart it now?",
+			QMessageBox::NoButton, this);
+		box.setInformativeText("The one that is running is still the old version.");
+		QPushButton* yes = box.addButton("Restart Now", QMessageBox::AcceptRole);
+		box.addButton("Later", QMessageBox::RejectRole);
+		box.setDefaultButton(yes);
+		box.exec();
+		// (it may have ended, or been restarted by other hands, while the question stood)
+		if (box.clickedButton() != yes || RunningDock() != pid)
+			return;
+		QStringList arguments;
+		QFile cmdline(QString("/proc/%1/cmdline").arg(pid));
+		if (cmdline.open(QIODevice::ReadOnly)) {
+			for (const QByteArray& one : cmdline.readAll().split('\0'))
+				arguments << QString::fromLocal8Bit(one);
+		}
+		// (the first is the program's name, the last is what follows the closing zero)
+		if (!arguments.isEmpty())
+			arguments.removeFirst();
+		if (!arguments.isEmpty() && arguments.last().isEmpty())
+			arguments.removeLast();
+		if (::kill(static_cast<pid_t>(pid), SIGTERM) != 0) {
+			Say("hdesktop", "hDesktop could not be asked to quit. Quit it and start it again to use the new version.");
+			return;
+		}
+		fRestarting = true;
+		Say("hdesktop", "Restarting hDesktop…");
+		auto* wait = new QTimer(this);
+		auto* tries = new int(0);
+		connect(wait, &QTimer::timeout, this, [this, wait, tries, pid, arguments]() {
+			const bool running = RunningDock() == pid;
+			if (running && ++*tries < 75)
+				return;
+			wait->stop();
+			wait->deleteLater();
+			delete tries;
+			fRestarting = false;
+			if (running)
+				Say("hdesktop", "hDesktop did not quit. Quit it and start it again to use the new version.");
+			else if (StartDock(arguments))
+				Say("hdesktop", "hDesktop was installed and restarted.");
+			else
+				Say("hdesktop", "hDesktop could not be started. Start it from the applications menu.");
+		});
+		wait->start(200);
+	}
+
+	// (in a unit of its own where systemd is there, so that it does not live and end with this program)
+	static bool StartDock(const QStringList& arguments)
+	{
+		const QString runner = QStandardPaths::findExecutable("systemd-run");
+		if (!runner.isEmpty()) {
+			const QStringList words = QStringList{"--user", "--collect", "--quiet", "-p", "KillMode=process", "--", kDockFile}
+				+ arguments;
+			if (QProcess::execute(runner, words) == 0)
+				return true;
+		}
+		return QProcess::startDetached(kDockFile, arguments, QDir::homePath());
+	}
+
+	// what stands under an app until the next installation
+	void Say(const std::string& id, const QString& text)
+	{
+		fFailed = {id, text.toStdString()};
+		Show();
 	}
 
 	void Done(const App& app, const QString& problem, const std::string& said = "")
@@ -554,7 +650,7 @@ private:
 	std::thread fWorker;
 	std::atomic<bool> fStop{false};
 	unsigned fRound = 0;				// answers of an abandoned look are dropped
-	bool fBusy = false, fInstalling = false;
+	bool fBusy = false, fInstalling = false, fRestarting = false;
 
 	QTreeWidget* fList;
 	QLabel* fTitle;
