@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace lhpm {
+namespace ablyss_package_manager {
 
 struct Json::Reader {
 	const char* at;
@@ -187,4 +187,4 @@ const Json& Json::operator[](const char* key) const
 	return found == fMembers.end() ? none : found->second;
 }
 
-}	// namespace lhpm
+}	// namespace ablyss_package_manager

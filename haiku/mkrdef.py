@@ -1,4 +1,4 @@
-"""Writes the program's resources: signature, version and the vector icon from art/ablyss-package-manager.hvif.
+"""Writes the program's resources: signature, version and the vector icon from art/ablyss_package_manager.hvif.
 usage: mkrdef.py <icon.hvif> <VERSION file> <out.rdef>"""
 import sys
 data = open(sys.argv[1], 'rb').read().hex().upper()

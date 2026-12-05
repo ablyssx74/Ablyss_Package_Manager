@@ -10,13 +10,13 @@
 #include <ctime>
 #include <mutex>
 
-namespace lhpm {
+namespace ablyss_package_manager {
 
 // (a test build may point these elsewhere)
-#ifdef LHPM_TEST_API
-static const char* const kApi = LHPM_TEST_API "/repos/";
-static const char* const kCatalogUrl = LHPM_TEST_API "/catalog.json";
-static const char* const kDownloads = LHPM_TEST_API "/";
+#ifdef ABLYSS_PACKAGE_MANAGER_TEST_API
+static const char* const kApi = ABLYSS_PACKAGE_MANAGER_TEST_API "/repos/";
+static const char* const kCatalogUrl = ABLYSS_PACKAGE_MANAGER_TEST_API "/catalog.json";
+static const char* const kDownloads = ABLYSS_PACKAGE_MANAGER_TEST_API "/";
 #else
 static const char* const kApi = "https://api.github.com/repos/";
 static const char* const kCatalogUrl
@@ -294,4 +294,4 @@ bool FetchPackage(const Offer& offer, const std::function<bool(long long, long l
 	return true;
 }
 
-}	// namespace lhpm
+}	// namespace ablyss_package_manager

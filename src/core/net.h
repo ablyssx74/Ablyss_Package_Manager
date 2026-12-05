@@ -4,7 +4,7 @@
 #include <functional>
 #include <string>
 
-namespace lhpm {
+namespace ablyss_package_manager {
 
 // once, before any of the rest, while there is only one thread
 void NetInit();
@@ -19,4 +19,4 @@ bool Download(const std::string& url, const std::string& file,
 // the file's SHA-256 in lower case hexadecimal, empty if it cannot be read
 std::string Sha256(const std::string& file);
 
-}	// namespace lhpm
+}	// namespace ablyss_package_manager

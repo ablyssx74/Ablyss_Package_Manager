@@ -13,7 +13,7 @@ copyrights {
 }
 provides {
 	ablyss_package_manager = @VERSION@
-	app:AblyssPackageManager = @VERSION@
+	app:Ablyss_Package_Manager = @VERSION@
 }
 requires {
 	haiku

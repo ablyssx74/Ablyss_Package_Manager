@@ -2,7 +2,7 @@
 
 #include <cctype>
 
-namespace lhpm {
+namespace ablyss_package_manager {
 
 bool ParsePackageFile(const std::string& file, const std::string& suffix, PackageFile& result)
 {
@@ -77,4 +77,4 @@ int CompareVersions(const std::string& a, const std::string& b)
 	return CompareParts(a.substr(dashA + 1), b.substr(dashB + 1));
 }
 
-}	// namespace lhpm
+}	// namespace ablyss_package_manager

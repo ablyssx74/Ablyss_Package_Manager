@@ -21,7 +21,7 @@
 #include <limits.h>
 #include <unistd.h>
 
-namespace lhpm {
+namespace ablyss_package_manager {
 
 Platform CurrentPlatform()
 {
@@ -97,9 +97,9 @@ std::string InstalledVersion(const Platform& platform, const std::string& packag
 std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files)
 {
 	std::vector<std::string> command;
-#ifdef LHPM_TEST_INSTALL
+#ifdef ABLYSS_PACKAGE_MANAGER_TEST_INSTALL
 	(void)platform;
-	command = {LHPM_TEST_INSTALL};
+	command = {ABLYSS_PACKAGE_MANAGER_TEST_INSTALL};
 #else
 	if (platform.target == "haiku")
 		command = {"/bin/pkgman", "install", "-y"};
@@ -242,9 +242,9 @@ std::string LaunchTarget(const Platform& platform, const std::string& package)
 std::vector<std::string> RemoveCommand(const Platform& platform, const std::string& name, bool home, bool ask)
 {
 	std::vector<std::string> command;
-#ifdef LHPM_TEST_REMOVE
+#ifdef ABLYSS_PACKAGE_MANAGER_TEST_REMOVE
 	(void)platform;
-	command = {LHPM_TEST_REMOVE, ask ? "ask" : "remove"};
+	command = {ABLYSS_PACKAGE_MANAGER_TEST_REMOVE, ask ? "ask" : "remove"};
 	(void)home;
 #else
 	if (platform.target == "haiku") {
@@ -276,9 +276,9 @@ std::string CacheFolder()
 		folder += "/.cache";
 #endif
 	mkdir(folder.c_str(), 0700);
-	folder += "/ablyss-package-manager";
+	folder += "/ablyss_package_manager";
 	mkdir(folder.c_str(), 0700);
 	return folder;
 }
 
-}	// namespace lhpm
+}	// namespace ablyss_package_manager

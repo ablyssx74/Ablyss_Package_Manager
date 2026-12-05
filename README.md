@@ -7,19 +7,19 @@ GitHub repository for a package for that system, compares it with the installed 
 the download against the SHA-256 that GitHub gives.
 
 Linux has a Qt 6 window, Haiku a window made with its own kits; both use the same code underneath (`src/core`).
-Releases carry a package for each: `ablyss_package_manager` for Haiku (64 and 32 bit), `ablyss-package-manager-git` for Arch Linux / CachyOS.
+Releases carry a package for each: `ablyss_package_manager` for Haiku (64 and 32 bit), `ablyss_package_manager-git` for Arch Linux / CachyOS.
 
 ## Linux
 
     cmake -B build && cmake --build build
-    build/ablyss-package-manager           # the window
-    build/ablyss-package-manager --list    # the same, as text
+    build/ablyss_package_manager           # the window
+    build/ablyss_package_manager --list    # the same, as text
 
 Needs Qt 6, libcurl and OpenSSL. As a package: `cd linux && makepkg -si`.
 
 ## Haiku
 
-    make -f Makefile.haiku            # build/AblyssPackageManager
+    make -f Makefile.haiku            # build/Ablyss_Package_Manager
     make -f Makefile.haiku package    # build/ablyss_package_manager-<version>-1-<arch>.hpkg
 
 Needs `curl_devel` and `openssl3_devel`.
@@ -37,7 +37,7 @@ Linux packages should be built for any x86-64 processor (not with `-march=native
 
 ## The icon
 
-`art/makeicon.py art/Person.hvif art` draws it: `ablyss-package-manager.hvif` for Haiku, and `ablyss-package-manager.svg` made from that. The person is
+`art/makeicon.py art/Person.hvif art` draws it: `ablyss_package_manager.hvif` for Haiku, and `ablyss_package_manager.svg` made from that. The person is
 Haiku's Person icon; the box and the penguin are drawn by the script.
 
 ## The catalog

@@ -1,8 +1,8 @@
 // The Haiku window of the Ablyss Package Manager, made with Haiku's own kits. Everything that is not a window is in
 // ../core.
 //
-//     AblyssPackageManager              the window
-//     AblyssPackageManager --list       what the window would show, as text
+//     Ablyss_Package_Manager              the window
+//     Ablyss_Package_Manager --list       what the window would show, as text
 #include "manager.h"
 #include "net.h"
 
@@ -40,7 +40,7 @@
 
 extern char** environ;
 
-using namespace lhpm;
+using namespace ablyss_package_manager;
 
 namespace {
 
@@ -575,7 +575,7 @@ private:
 	// (the program itself is not offered: it is open)
 	bool CanOpen(const App& app) const
 	{
-		return !app.noOpen && app.id != "ablyss-package-manager" && !LaunchTarget(fPlatform, app.package).empty();
+		return !app.noOpen && app.id != "ablyss_package_manager" && !LaunchTarget(fPlatform, app.package).empty();
 	}
 
 	void Open()

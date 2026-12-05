@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace lhpm {
+namespace ablyss_package_manager {
 
 class Json {
 public:
@@ -36,4 +36,4 @@ private:
 	std::map<std::string, Json> fMembers;
 };
 
-}	// namespace lhpm
+}	// namespace ablyss_package_manager

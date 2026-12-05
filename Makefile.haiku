@@ -22,14 +22,14 @@ CXXFLAGS ?= -O2
 CXXFLAGS += -std=c++17 -Wall -Wextra -Wno-multichar -Isrc/core
 SOURCES  := $(wildcard src/core/*.cpp) src/haiku/main.cpp
 BUILD    := build
-PROGRAM  := $(BUILD)/AblyssPackageManager
+PROGRAM  := $(BUILD)/Ablyss_Package_Manager
 PACKAGE  := $(BUILD)/ablyss_package_manager-$(VERSION)-1-$(ARCH).hpkg
 
 all: $(PROGRAM)
 
-$(BUILD)/app.rsrc: art/ablyss-package-manager.hvif VERSION haiku/mkrdef.py
+$(BUILD)/app.rsrc: art/ablyss_package_manager.hvif VERSION haiku/mkrdef.py
 	@mkdir -p $(BUILD)
-	$(PYTHON) haiku/mkrdef.py art/ablyss-package-manager.hvif VERSION $(BUILD)/app.rdef
+	$(PYTHON) haiku/mkrdef.py art/ablyss_package_manager.hvif VERSION $(BUILD)/app.rdef
 	rc -o $@ $(BUILD)/app.rdef
 
 $(PROGRAM): $(SOURCES) $(wildcard src/core/*.h) $(BUILD)/app.rsrc
@@ -41,12 +41,12 @@ $(PROGRAM): $(SOURCES) $(wildcard src/core/*.h) $(BUILD)/app.rsrc
 package: $(PROGRAM)
 	rm -rf $(BUILD)/stage
 	mkdir -p $(BUILD)/stage/apps $(BUILD)/stage/data/ablyss_package_manager $(BUILD)/stage/data/deskbar/menu/Applications
-	cp $(PROGRAM) $(BUILD)/stage/apps/AblyssPackageManager
-	strip $(BUILD)/stage/apps/AblyssPackageManager
-	xres -o $(BUILD)/stage/apps/AblyssPackageManager $(BUILD)/app.rsrc
-	mimeset -f $(BUILD)/stage/apps/AblyssPackageManager
+	cp $(PROGRAM) $(BUILD)/stage/apps/Ablyss_Package_Manager
+	strip $(BUILD)/stage/apps/Ablyss_Package_Manager
+	xres -o $(BUILD)/stage/apps/Ablyss_Package_Manager $(BUILD)/app.rsrc
+	mimeset -f $(BUILD)/stage/apps/Ablyss_Package_Manager
 	cp catalog.json $(BUILD)/stage/data/ablyss_package_manager/
-	ln -s ../../../../apps/AblyssPackageManager "$(BUILD)/stage/data/deskbar/menu/Applications/Ablyss Package Manager"
+	ln -s ../../../../apps/Ablyss_Package_Manager "$(BUILD)/stage/data/deskbar/menu/Applications/Ablyss Package Manager"
 	sed -e 's/@VERSION@/$(VERSION)/' -e 's/@ARCH@/$(ARCH)/' -e 's/@X@/$(SUFFIX)/' -e 's/@HYBRID@/$(HYBRID)/' haiku/PackageInfo.in > $(BUILD)/PackageInfo
 	cd $(BUILD)/stage && package create -q -i ../PackageInfo ../$(notdir $(PACKAGE))
 	@echo $(PACKAGE)

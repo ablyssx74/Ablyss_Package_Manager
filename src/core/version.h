@@ -3,7 +3,7 @@
 
 #include <string>
 
-namespace lhpm {
+namespace ablyss_package_manager {
 
 struct PackageFile {
 	std::string name;		// "cricket"
@@ -18,4 +18,4 @@ bool ParsePackageFile(const std::string& file, const std::string& suffix, Packag
 // newer than letters (the way pacman orders them)
 int CompareVersions(const std::string& a, const std::string& b);
 
-}	// namespace lhpm
+}	// namespace ablyss_package_manager

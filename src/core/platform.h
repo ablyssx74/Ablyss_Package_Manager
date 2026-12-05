@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace lhpm {
+namespace ablyss_package_manager {
 
 struct Platform {
 	std::string target;		// the catalog's name for this system: "arch" or "haiku"
@@ -40,4 +40,4 @@ std::vector<std::string> RemoveCommand(const Platform& platform, const std::stri
 // Where downloads and GitHub's answers are kept (made if it is not there)
 std::string CacheFolder();
 
-}	// namespace lhpm
+}	// namespace ablyss_package_manager

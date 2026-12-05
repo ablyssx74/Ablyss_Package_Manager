@@ -2,7 +2,7 @@
 Type=Application
 Name=Ablyss Package Manager
 Comment=Install and update ablyssx74's apps
-Exec=ablyss-package-manager
-Icon=ablyss-package-manager
+Exec=ablyss_package_manager
+Icon=ablyss_package_manager
 Terminal=false
 Categories=System;PackageManager;Qt;

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace lhpm {
+namespace ablyss_package_manager {
 
 struct App {
 	std::string id, name, description;	// (description: one line)
@@ -74,4 +74,4 @@ bool Needs(const std::vector<App>& apps, const std::vector<Status>& status, size
 bool FetchPackage(const Offer& offer, const std::function<bool(long long, long long)>& progress, std::string& file,
 	std::string& error);
 
-}	// namespace lhpm
+}	// namespace ablyss_package_manager

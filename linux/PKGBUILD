@@ -1,5 +1,5 @@
 # Build and install on Arch / CachyOS:  cd linux && makepkg -si
-pkgname=ablyss-package-manager-git
+pkgname=ablyss_package_manager-git
 pkgver=0.1.0.r0
 pkgrel=1
 pkgdesc="Installs and updates ablyssx74's apps"
@@ -8,22 +8,22 @@ url="https://github.com/ablyssx74/Ablyss_Package_Manager"
 license=('MIT')
 depends=('qt6-base' 'qt6-svg' 'hicolor-icon-theme' 'curl' 'openssl' 'polkit')
 makedepends=('git' 'cmake')
-provides=('ablyss-package-manager')
-conflicts=('ablyss-package-manager')
-source=("ablyss-package-manager::git+https://github.com/ablyssx74/Ablyss_Package_Manager.git")
+provides=('ablyss_package_manager')
+conflicts=('ablyss_package_manager')
+source=("ablyss_package_manager::git+https://github.com/ablyssx74/Ablyss_Package_Manager.git")
 sha256sums=('SKIP')
 
 pkgver() {
-    cd ablyss-package-manager
+    cd ablyss_package_manager
     printf "%s.r%s.%s" "$(tr -d 'v\n' < VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
 build() {
-    cmake -S ablyss-package-manager -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake -S ablyss_package_manager -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
     cmake --build build
 }
 
 package() {
     DESTDIR="$pkgdir" cmake --install build
-    install -Dm644 ablyss-package-manager/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 ablyss_package_manager/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -1,12 +1,12 @@
 {
   "format": 1,
   "apps": [
-    {"id": "ablyss-package-manager",
+    {"id": "ablyss_package_manager",
      "name": "Ablyss Package Manager",
      "description": "For CachyOS Linux and Haiku",
      "about": "Lists ablyssx74's apps that run on your system, installs and updates them from their releases after checking each download, shows what changed, and opens or uninstalls them. It also offers its own updates here.",
      "repo": "ablyssx74/Ablyss_Package_Manager",
-     "targets": {"arch": {"package": "ablyss-package-manager-git", "description": "Also runs on Haiku, for supported apps"},
+     "targets": {"arch": {"package": "ablyss_package_manager-git", "description": "Also runs on Haiku, for supported apps"},
                  "haiku": {"package": "ablyss_package_manager", "noopen": true, "description": "Also runs on CachyOS Linux, for supported apps"}}},
     {"id": "cricket",
      "name": "Cricket",

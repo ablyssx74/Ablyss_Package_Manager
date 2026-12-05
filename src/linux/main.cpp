@@ -1,7 +1,7 @@
 // The Linux window (Qt 6) of the Ablyss Package Manager. Everything that is not a window is in ../core.
 //
-//     ablyss-package-manager              the window
-//     ablyss-package-manager --list       what the window would show, as text
+//     ablyss_package_manager              the window
+//     ablyss_package_manager --list       what the window would show, as text
 #include "manager.h"
 #include "net.h"
 
@@ -33,18 +33,18 @@
 #include <thread>
 #include <vector>
 
-#ifndef LHPM_DATA_DIR
-#define LHPM_DATA_DIR "/usr/share/ablyss-package-manager"
+#ifndef ABLYSS_PACKAGE_MANAGER_DATA_DIR
+#define ABLYSS_PACKAGE_MANAGER_DATA_DIR "/usr/share/ablyss_package_manager"
 #endif
 
-using namespace lhpm;
+using namespace ablyss_package_manager;
 
 static QString Q(const std::string& s) { return QString::fromStdString(s); }
 
 // the catalog that came with the program: installed, or beside it in a build folder
 static std::string InstalledCatalog(const char* program)
 {
-	const QString installed = LHPM_DATA_DIR "/catalog.json";
+	const QString installed = ABLYSS_PACKAGE_MANAGER_DATA_DIR "/catalog.json";
 	if (QFile::exists(installed))
 		return installed.toStdString();
 	return (QFileInfo(QString::fromLocal8Bit(program)).absolutePath() + "/catalog.json").toStdString();
@@ -318,7 +318,7 @@ private:
 		const bool installed = have && !status.installed.empty();
 		fRemove->setEnabled(installed && !fBusy);
 		// (the program itself is not offered: it is open)
-		fOpen->setEnabled(installed && !fInstalling && !fApps[i].noOpen && fApps[i].id != "ablyss-package-manager"
+		fOpen->setEnabled(installed && !fInstalling && !fApps[i].noOpen && fApps[i].id != "ablyss_package_manager"
 			&& !LaunchTarget(fPlatform, fApps[i].package).empty());
 	}
 
@@ -613,10 +613,10 @@ int main(int argc, char** argv)
 		return List(argv[0]);
 	}
 	QApplication application(argc, argv);
-	QApplication::setApplicationName("ablyss-package-manager");
-	QApplication::setDesktopFileName("ablyss-package-manager");
+	QApplication::setApplicationName("ablyss_package_manager");
+	QApplication::setDesktopFileName("ablyss_package_manager");
 	// (the installed icon; beside the program in a build folder)
-	QApplication::setWindowIcon(QIcon::fromTheme("ablyss-package-manager", QIcon(QFileInfo(QString::fromLocal8Bit(argv[0])).absolutePath() + "/ablyss-package-manager.svg")));
+	QApplication::setWindowIcon(QIcon::fromTheme("ablyss_package_manager", QIcon(QFileInfo(QString::fromLocal8Bit(argv[0])).absolutePath() + "/ablyss_package_manager.svg")));
 	Window window(InstalledCatalog(argv[0]));
 	window.show();
 	return application.exec();
