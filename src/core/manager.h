@@ -15,6 +15,8 @@ struct App {
 	std::string about;			// what it is and does, a few sentences
 	std::string repo;			// "owner/repository"
 	std::string package;		// its name on this system
+	std::vector<std::string> needs;	// ids of apps in the list whose packages this one needs
+	bool prereleases = false;	// releases marked as pre-releases count too
 };
 
 struct Offer {
@@ -56,6 +58,16 @@ Status Judge(const std::string& releases, const App& app, const Platform& platfo
 // Looks up what is installed and what is offered. An answer from GitHub is used again for half an hour unless fresh is set,
 // and an old one stands in when GitHub cannot be asked (error then says so too).
 Status Check(const App& app, const Platform& platform, bool fresh);
+
+// What has to be installed along with an app: the apps it needs, and what those need, that are missing or older than
+// their release; each comes before whatever needs it. status has one entry for each of apps. false: one that is missing
+// cannot be had, and error says which.
+struct Needed {
+	std::string name;
+	Offer offer;
+};
+bool Needs(const std::vector<App>& apps, const std::vector<Status>& status, size_t index, std::vector<Needed>& needed,
+	std::string& error);
 
 // Downloads the offer's package and compares its SHA-256. file is where it was put.
 bool FetchPackage(const Offer& offer, const std::function<bool(long long, long long)>& progress, std::string& file,

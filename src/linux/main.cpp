@@ -283,6 +283,16 @@ private:
 			lines << QString("Released: %1  (%2 MB)").arg(Q(offer.version)).arg(offer.size / 1048576.0, 0, 'f', 1);
 		else if (status.state == State::kNoDownload)
 			lines << "Released: no package for this system yet";
+		if (have && !fBusy && (status.state == State::kNotInstalled || status.state == State::kUpdate)) {
+			std::vector<Needed> needed;
+			std::string missing;
+			if (Needs(fApps, fStatus, i, needed, missing)) {
+				for (const Needed& one : needed)
+					lines << QString("Also installs: %1 %2  (%3 MB)").arg(Q(one.name), Q(one.offer.version))
+						.arg(one.offer.size / 1048576.0, 0, 'f', 1);
+			} else
+				lines << Q(missing);
+		}
 		fVersions->setText(lines.join('\n'));
 
 		fNotesTitle->setText(status.state == State::kUpdate ? "What changed since your version" : "Release notes");
@@ -304,6 +314,12 @@ private:
 		const int i = Selected();
 		if (i < 0 || fBusy)
 			return;
+		std::vector<Needed> needed;
+		std::string missing;
+		if (!Needs(fApps, fStatus, i, needed, missing)) {
+			fProblem->setText(Q(missing));
+			return;
+		}
 		Stop();
 		const App app = fApps[i];
 		const Offer offer = fStatus[i].offer;
@@ -315,37 +331,51 @@ private:
 		fProblem->setText("Downloading " + Q(offer.file) + "…");
 		fProgress->setRange(0, 0);
 		fProgress->show();
-		fWorker = std::thread([this, app, offer, round]() {
-			std::string file, error;
+		// what it needs comes first, the app itself last
+		std::vector<Offer> offers;
+		for (const Needed& one : needed)
+			offers.push_back(one.offer);
+		offers.push_back(offer);
+		fWorker = std::thread([this, app, offers, round]() {
+			std::vector<std::string> files;
+			std::string error;
+			long long all = 0, before = 0;
+			for (const Offer& one : offers)
+				all += one.size;
 			int shown = -1;
-			const bool ok = FetchPackage(offer, [this, &shown, &offer](long long now, long long total) {
-				const long long whole = total > 0 ? total : offer.size;
-				const int part = whole > 0 ? static_cast<int>(now * 100 / whole) : 0;
-				if (part != shown) {
-					shown = part;
-					Post([this, part]() {
-						fProgress->setRange(0, 100);
-						fProgress->setValue(part);
-					});
-				}
-				return !fStop.load();
-			}, file, error);
-			Post([this, app, ok, file, error, round]() {
+			bool ok = true;
+			for (size_t n = 0; ok && n < offers.size(); n++) {
+				std::string file;
+				ok = FetchPackage(offers[n], [this, &shown, &before, all](long long now, long long) {
+					const int part = all > 0 ? static_cast<int>((before + now) * 100 / all) : 0;
+					if (part != shown) {
+						shown = part;
+						Post([this, part]() {
+							fProgress->setRange(0, 100);
+							fProgress->setValue(part);
+						});
+					}
+					return !fStop.load();
+				}, file, error);
+				before += offers[n].size;
+				files.push_back(file);
+			}
+			Post([this, app, ok, files, error, round]() {
 				if (round != fRound)
 					return;
 				if (ok)
-					RunInstaller(app, file);
+					RunInstaller(app, files);
 				else
 					Done(app, Q(error));
 			});
 		});
 	}
 
-	void RunInstaller(const App& app, const std::string& file)
+	void RunInstaller(const App& app, const std::vector<std::string>& files)
 	{
 		fProblem->setText("The download is correct (SHA-256). Installing; the desktop may ask for your password…");
 		fProgress->setRange(0, 0);
-		const std::vector<std::string> command = InstallCommand(fPlatform, file);
+		const std::vector<std::string> command = InstallCommand(fPlatform, files);
 		auto* process = new QProcess(this);
 		process->setProcessChannelMode(QProcess::MergedChannels);
 		QStringList arguments;
@@ -357,16 +387,20 @@ private:
 				process->deleteLater();
 			}
 		});
-		connect(process, &QProcess::finished, this, [this, app, process, file](int code, QProcess::ExitStatus how) {
+		connect(process, &QProcess::finished, this, [this, app, process, files](int code, QProcess::ExitStatus how) {
 			const QString output = QString::fromUtf8(process->readAll()).trimmed();
 			process->deleteLater();
 			if (how == QProcess::NormalExit && code == 0) {
-				QFile::remove(Q(file));
+				for (const std::string& file : files)
+					QFile::remove(Q(file));
 				Done(app, QString());
 			} else if (code == 126 || code == 127) {
 				Done(app, "Not installed: permission was not given.");
 			} else {
-				Done(app, "The installation failed:\n" + output.right(600) + "\n\nTo do it by hand:  sudo pacman -U " + Q(file));
+				QString byHand = "sudo pacman -U";
+				for (const std::string& file : files)
+					byHand += " " + Q(file);
+				Done(app, "The installation failed:\n" + output.right(600) + "\n\nTo do it by hand:  " + byHand);
 			}
 		});
 		process->start(Q(command[0]), arguments);
@@ -421,6 +455,7 @@ static int List(const char* program)
 	}
 	if (!warning.empty())
 		fprintf(stderr, "%s\n", warning.c_str());
+	std::vector<Status> statuses;
 	for (const App& app : apps) {
 		const Status status = Check(app, platform, false);
 		printf("%-24s %-20s installed %-24s released %s\n", app.name.c_str(), StateText(status).toUtf8().constData(),
@@ -428,6 +463,15 @@ static int List(const char* program)
 			status.offer.version.empty() ? "-" : status.offer.version.c_str());
 		if (!status.error.empty())
 			printf("    %s\n", status.error.c_str());
+		statuses.push_back(status);
+	}
+	for (size_t i = 0; i < apps.size(); i++) {
+		std::vector<Needed> needed;
+		std::string missing;
+		if (!Needs(apps, statuses, i, needed, missing))
+			printf("%s\n", missing.c_str());
+		for (const Needed& one : needed)
+			printf("%s also installs %s %s\n", apps[i].name.c_str(), one.name.c_str(), one.offer.version.c_str());
 	}
 	return 0;
 }

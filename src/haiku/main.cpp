@@ -273,6 +273,7 @@ public:
 		SetLines(fAbout, 4.5f);
 		fInstalled = Line("installed");
 		fReleased = Line("released");
+		fAlso = Line("also");
 		fNotesTitle = Line("notes title");
 		fNotesTitle->SetFont(be_bold_font);
 		fNotesTitle->SetText("Release notes");
@@ -298,6 +299,7 @@ public:
 					.Add(fAbout)
 					.Add(fInstalled)
 					.Add(fReleased)
+					.Add(fAlso)
 					.AddStrut(B_USE_HALF_ITEM_SPACING)
 					.Add(fNotesTitle)
 					.Add(notesScroll, 10)
@@ -514,6 +516,22 @@ private:
 			released = "Released: no package for this system yet";
 		fInstalled->SetText(installed.String());
 		fReleased->SetText(released.String());
+		BString also;
+		std::vector<Needed> needed;
+		std::string missing;
+		if (have && !fBusy && (status.state == State::kNotInstalled || status.state == State::kUpdate)) {
+			if (Needs(fApps, fStatus, i, needed, missing)) {
+				for (const Needed& one : needed) {
+					BString part;
+					part.SetToFormat("%s %s %s (%.1f MiB)", also.IsEmpty() ? "Also installs:" : ",", one.name.c_str(),
+						one.offer.version.c_str(), one.offer.size / 1048576.0);
+					also << part;
+				}
+			} else
+				also = missing.c_str();
+		}
+		fAlso->SetText(also.String());
+		fAlso->SetToolTip(also.IsEmpty() ? nullptr : also.String());
 		fNotesTitle->SetText(status.state == State::kUpdate ? "What changed since your version" : "Release notes");
 		Put(fNotes, offer.notes);
 		if (!fInstalling)
@@ -532,8 +550,20 @@ private:
 			return;
 		const App app = fApps[i];
 		const Offer offer = fStatus[i].offer;
+		std::vector<Needed> needed;
+		std::string missing;
+		if (!Needs(fApps, fStatus, i, needed, missing)) {
+			Put(fProblem, missing);
+			return;
+		}
 		BString question;
 		question.SetToFormat("Install %s %s for the whole system?", app.name.c_str(), offer.version.c_str());
+		for (const Needed& one : needed) {
+			BString part;
+			part.SetToFormat("\n\nIt needs %s %s (%.1f MiB), which is installed with it.", one.name.c_str(),
+				one.offer.version.c_str(), one.offer.size / 1048576.0);
+			question << part;
+		}
 		BAlert* alert = new BAlert("install", question.String(), "Cancel", "Install");
 		alert->SetShortcut(0, B_ESCAPE);
 		if (alert->Go() != 1)
@@ -551,21 +581,35 @@ private:
 		const int32 round = ++fRound;
 		const BMessenger to(this);
 		const Platform platform = fPlatform;
-		fWorker = std::thread([this, app, offer, round, to, platform]() {
-			std::string file, error, text;
+		// what it needs comes first, the app itself last
+		std::vector<Offer> offers;
+		for (const Needed& one : needed)
+			offers.push_back(one.offer);
+		offers.push_back(offer);
+		fWorker = std::thread([this, app, offers, round, to, platform]() {
+			std::string error, text;
+			std::vector<std::string> files;
+			long long all = 0, before = 0;
+			for (const Offer& one : offers)
+				all += one.size;
 			int shown = -1;
-			bool ok = FetchPackage(offer, [&](long long now, long long total) {
-				const long long whole = total > 0 ? total : offer.size;
-				const int part = whole > 0 ? static_cast<int>(now * 100 / whole) : 0;
-				if (part != shown) {
-					shown = part;
-					BMessage message(kProgress);
-					message.AddInt32("round", round);
-					message.AddInt32("part", part);
-					Send(to, message);
-				}
-				return !fStop.load();
-			}, file, error);
+			bool ok = true;
+			for (size_t n = 0; ok && n < offers.size(); n++) {
+				std::string file;
+				ok = FetchPackage(offers[n], [&](long long now, long long) {
+					const int part = all > 0 ? static_cast<int>((before + now) * 100 / all) : 0;
+					if (part != shown) {
+						shown = part;
+						BMessage message(kProgress);
+						message.AddInt32("round", round);
+						message.AddInt32("part", part);
+						Send(to, message);
+					}
+					return !fStop.load();
+				}, file, error);
+				before += offers[n].size;
+				files.push_back(file);
+			}
 			if (!ok) {
 				text = error;
 			} else {
@@ -573,13 +617,17 @@ private:
 				message.AddInt32("round", round);
 				Send(to, message);
 				std::string output;
-				if (RunCommand(InstallCommand(platform, file), output)) {
-					unlink(file.c_str());
+				if (RunCommand(InstallCommand(platform, files), output)) {
+					for (const std::string& file : files)
+						unlink(file.c_str());
 					text = app.name + " was installed. A copy that is running keeps the old version until it is restarted.";
 				} else {
 					if (output.size() > 600)
 						output.erase(0, output.size() - 600);
-					text = "The installation failed. To do it by hand:  pkgman install " + file + "\n" + output;
+					text = "The installation failed. To do it by hand:  pkgman install";
+					for (const std::string& file : files)
+						text += " " + file;
+					text += "\n" + output;
 				}
 			}
 			BMessage done(kDone);
@@ -604,6 +652,7 @@ private:
 	BStringView* fTagline;
 	BStringView* fInstalled;
 	BStringView* fReleased;
+	BStringView* fAlso;
 	BStringView* fNotesTitle;
 	BStringView* fSummary;
 	BTextView* fAbout;
@@ -636,6 +685,7 @@ int List()
 	}
 	if (!warning.empty())
 		fprintf(stderr, "%s\n", warning.c_str());
+	std::vector<Status> statuses;
 	for (const App& app : apps) {
 		const Status status = Check(app, platform, false);
 		printf("%-32s %-20s installed %-18s released %s\n", app.name.c_str(), StateText(status),
@@ -643,6 +693,15 @@ int List()
 			status.offer.version.empty() ? "-" : status.offer.version.c_str());
 		if (!status.error.empty())
 			printf("    %s\n", status.error.c_str());
+		statuses.push_back(status);
+	}
+	for (size_t i = 0; i < apps.size(); i++) {
+		std::vector<Needed> needed;
+		std::string missing;
+		if (!Needs(apps, statuses, i, needed, missing))
+			printf("%s\n", missing.c_str());
+		for (const Needed& one : needed)
+			printf("%s also installs %s %s\n", apps[i].name.c_str(), one.name.c_str(), one.offer.version.c_str());
 	}
 	return 0;
 }

@@ -22,8 +22,8 @@ bool IsPackageName(const std::string& name);
 // The installed version ("version-release") of a package, empty if it is not installed
 std::string InstalledVersion(const Platform& platform, const std::string& package);
 
-// The command that installs a downloaded package file (asks for permission by itself where one is needed)
-std::vector<std::string> InstallCommand(const Platform& platform, const std::string& file);
+// The command that installs downloaded package files together (asks for permission by itself where one is needed)
+std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files);
 
 // Where downloads and GitHub's answers are kept (made if it is not there)
 std::string CacheFolder();

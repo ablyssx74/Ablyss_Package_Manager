@@ -84,6 +84,11 @@ bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<
 		app.about = target["about"].String().empty() ? entry["about"].String() : target["about"].String();
 		app.repo = entry["repo"].String();
 		app.package = target["package"].String();
+		app.prereleases = target["prereleases"].Bool();
+		if (target["needs"].IsArray()) {
+			for (const Json& need : target["needs"].Items())
+				app.needs.push_back(need.String());
+		}
 		// only the author's own repositories: the list cannot send the manager to anyone else's
 		const std::string owner = kOwner;
 		if (app.repo.compare(0, owner.size(), owner) != 0 || !IsPackageName(app.repo.substr(owner.size()))
@@ -130,7 +135,7 @@ Status Judge(const std::string& releases, const App& app, const Platform& platfo
 	std::vector<Found> found;
 	const std::string base = std::string(kDownloads) + app.repo + "/";
 	for (const Json& release : json.Items()) {
-		if (release["draft"].Bool() || release["prerelease"].Bool())
+		if (release["draft"].Bool() || (release["prerelease"].Bool() && !app.prereleases))
 			continue;
 		for (const Json& asset : release["assets"].Items()) {
 			const std::string name = asset["name"].String();
@@ -221,6 +226,44 @@ Status Check(const App& app, const Platform& platform, bool fresh)
 	if (status.error.empty())
 		status.error = error;
 	return status;
+}
+
+static bool AddNeeds(const std::vector<App>& apps, const std::vector<Status>& status, size_t index,
+	std::vector<bool>& seen, std::vector<Needed>& needed, std::string& error)
+{
+	for (const std::string& id : apps[index].needs) {
+		size_t i = 0;
+		while (i < apps.size() && apps[i].id != id)
+			i++;
+		if (i == apps.size() || i >= status.size()) {
+			error = apps[index].name + " needs \"" + id + "\", which is not in the list for this system.";
+			return false;
+		}
+		if (seen[i])
+			continue;
+		seen[i] = true;
+		if (!AddNeeds(apps, status, i, seen, needed, error))
+			return false;
+		if (status[i].state == State::kNotInstalled || status[i].state == State::kUpdate)
+			needed.push_back({apps[i].name, status[i].offer});
+		else if (status[i].installed.empty()) {
+			error = apps[index].name + " needs " + apps[i].name + ", for which no download could be found.";
+			return false;
+		}
+	}
+	return true;
+}
+
+bool Needs(const std::vector<App>& apps, const std::vector<Status>& status, size_t index, std::vector<Needed>& needed,
+	std::string& error)
+{
+	needed.clear();
+	error.clear();
+	if (index >= apps.size() || index >= status.size())
+		return true;
+	std::vector<bool> seen(apps.size(), false);
+	seen[index] = true;
+	return AddNeeds(apps, status, index, seen, needed, error);
 }
 
 bool FetchPackage(const Offer& offer, const std::function<bool(long long, long long)>& progress, std::string& file,

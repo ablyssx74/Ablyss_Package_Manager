@@ -85,16 +85,20 @@ std::string InstalledVersion(const Platform& platform, const std::string& packag
 	return best;
 }
 
-std::vector<std::string> InstallCommand(const Platform& platform, const std::string& file)
+std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files)
 {
+	std::vector<std::string> command;
 #ifdef LHPM_TEST_INSTALL
 	(void)platform;
-	return {LHPM_TEST_INSTALL, file};
+	command = {LHPM_TEST_INSTALL};
 #else
 	if (platform.target == "haiku")
-		return {"/bin/pkgman", "install", "-y", file};
-	return {"pkexec", "pacman", "-U", "--noconfirm", "--", file};
+		command = {"/bin/pkgman", "install", "-y"};
+	else
+		command = {"pkexec", "pacman", "-U", "--noconfirm", "--"};
 #endif
+	command.insert(command.end(), files.begin(), files.end());
+	return command;
 }
 
 std::string CacheFolder()

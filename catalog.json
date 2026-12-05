@@ -169,11 +169,17 @@
      "about": "The 0.6.1 port of the Rakarrack guitar effects processor. It and Rakarrack 0.6.2 cannot both be installed: remove the other one first.",
      "repo": "ablyssx74/rakarrack-haiku",
      "targets": {"haiku": {"package": "rakarrack_0.6.1"}}},
+    {"id": "efl",
+     "name": "EFL",
+     "description": "The Enlightenment libraries",
+     "about": "The libraries Terminology is built on, in the Haiku port made for it. Installing Terminology brings them along.",
+     "repo": "ablyssx74/efl",
+     "targets": {"haiku": {"package": "efl", "arches": ["x86_64"], "prereleases": true}}},
     {"id": "terminology",
      "name": "Terminology",
      "description": "Terminal emulator",
      "about": "A terminal from the Enlightenment project that can show pictures and video in the window and use backgrounds.",
      "repo": "ablyssx74/terminology",
-     "targets": {"haiku": {"package": "terminology", "arches": ["x86_64"]}}}
+     "targets": {"haiku": {"package": "terminology", "arches": ["x86_64"], "needs": ["efl"]}}}
   ]
 }
