@@ -50,3 +50,7 @@ own) on what it is and does, its repository (one of ablyssx74's; others are igno
      "targets": {"arch": {"package": "cricket-irc-git"}, "haiku": {"package": "cricket"}}}
 
 `"arches": ["x86_64"]` in a target keeps an app off 32 bit systems, and `"noopen": true` leaves its Open button off.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
