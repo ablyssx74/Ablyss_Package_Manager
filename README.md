@@ -1,6 +1,6 @@
 # Ablyss Package Manager
 
-Installs and updates ablyssx74's own apps on Arch Linux / CachyOS and on Haiku, and shows what changed before an update. Installed apps can be opened and uninstalled from it. On Haiku, when old package copies left in the system make an
+Installs and updates ablyssx74's own apps on Haiku, Renku, and Arch Linux / CachyOS, and shows what changed before an update. Installed apps can be opened and uninstalled from it. On Haiku, when old package copies left in the system make an
 installation fail, it says so and offers to move them out of the way.
 
 It lists the apps in `catalog.json` that run on the system it is on. For each one it looks at the releases of the app's
