@@ -71,7 +71,7 @@
     {"id": "snake-icon-themes",
      "name": "Snake icon themes",
      "description": "More icon themes for hDesktop and SnakeTracker",
-     "about": "Four more icon themes for hDesktop and SnakeTracker: Nuvola, IcOsX, Gartoon and Kids. Choose one under Icon theme in their settings.",
+     "about": "Four more icon themes for hDesktop and SnakeTracker: Nuvola, IcOsX, Gartoon and Kids. Choose one under Icon theme in their settings. They need SnakeTracker running: stock Tracker draws them pixelated, so hDesktop hides the choice without it.",
      "repo": "ablyssx74/hDesktop",
      "targets": {"haiku": {"package": "snake_icon_themes"}}},
     {"id": "nebula",
