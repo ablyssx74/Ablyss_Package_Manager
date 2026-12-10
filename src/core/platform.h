@@ -23,8 +23,13 @@ bool IsPackageName(const std::string& name);
 std::string InstalledVersion(const Platform& platform, const std::string& package);
 
 // The command that installs downloaded package files together (asks for permission by itself where one is needed)
-std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files, bool ask = false);
+std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files, bool ask = false,
+	bool home = false);
 // (with ask set, on Haiku: only what it would install is told, and pkgman is to be answered "no")
+// (with home set, on Haiku: for this user only, pkgman --home)
+
+// RenkuOS: the revision after the "+" in the kernel's version (hrev60072+1418 is 1418). 0 on any other system.
+int RenkuRevision();
 
 // Haiku: when pkgman finds a package it is to download lying in a folder of an earlier change to the system, without the
 // mark of a finished download, it tries to resume it; for a file that is in fact whole the server refuses, and the

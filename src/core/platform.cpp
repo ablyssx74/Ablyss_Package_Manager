@@ -4,6 +4,7 @@
 
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/utsname.h>
 
 #include <dirent.h>
 #include <strings.h>
@@ -96,7 +97,26 @@ std::string InstalledVersion(const Platform& platform, const std::string& packag
 	return best;
 }
 
-std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files, bool ask)
+int RenkuRevision()
+{
+#ifdef ABLYSS_PACKAGE_MANAGER_TEST_RENKU
+	return ABLYSS_PACKAGE_MANAGER_TEST_RENKU;
+#elif defined(__HAIKU__)
+	// RenkuOS says so by a folder in the system's data folder (its uname says Haiku too)
+	struct stat info;
+	if (stat("/boot/system/data/renkuos", &info) != 0)
+		return 0;
+	struct utsname name;
+	if (uname(&name) != 0)
+		return 0;
+	const char* plus = strchr(name.version, '+');
+	return plus != nullptr ? atoi(plus + 1) : 0;
+#else
+	return 0;
+#endif
+}
+
+std::vector<std::string> InstallCommand(const Platform& platform, const std::vector<std::string>& files, bool ask, bool home)
 {
 	std::vector<std::string> command;
 #ifdef ABLYSS_PACKAGE_MANAGER_TEST_INSTALL
@@ -107,6 +127,8 @@ std::vector<std::string> InstallCommand(const Platform& platform, const std::vec
 #else
 	if (platform.target == "haiku") {
 		command = {"/bin/pkgman", "install"};
+		if (home)
+			command.push_back("-H");
 		if (!ask)
 			command.push_back("-y");
 	} else

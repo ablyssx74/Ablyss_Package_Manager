@@ -19,6 +19,8 @@ struct App {
 	bool noOpen = false;		// nothing of it is meant to be opened from here
 	std::vector<std::string> needs;	// ids of apps in the list whose packages this one needs
 	bool prereleases = false;	// releases marked as pre-releases count too
+	bool home = false;			// installed for this user only (Haiku: pkgman --home)
+	bool reboot = false;		// takes effect after the computer is restarted (a kernel add-on)
 };
 
 struct Offer {

@@ -918,18 +918,21 @@ private:
 				// (the question about restarting is asked here, once it is installed)
 				TellSnakeServer(app.id, true);
 				std::string output;
-				if (RunCommand(InstallCommand(platform, files), output)) {
+				if (RunCommand(InstallCommand(platform, files, false, app.home), output)) {
 					installed = true;
 					for (const std::string& file : files)
 						unlink(file.c_str());
-					text = app.name + " was installed. A copy that is running keeps the old version until it is restarted.";
+					if (app.reboot)
+						text = app.name + " was installed. It starts working after you restart the computer.";
+					else
+						text = app.name + " was installed. A copy that is running keeps the old version until it is restarted.";
 				} else {
 					TellSnakeServer(app.id, false);
 					// was a download refused because of an old copy lying about?
 					if (platform.target == "haiku" && output.find("Failed to download package") != std::string::npos
 						&& output.find("Re-using download") != std::string::npos) {
 						std::string plan;
-						RunCommand(InstallCommand(platform, files, true), plan, "no\n");
+						RunCommand(InstallCommand(platform, files, true, app.home), plan, "no\n");
 						leftovers = Leftovers(plan);
 					}
 					if (output.size() > 600)

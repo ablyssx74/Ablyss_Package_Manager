@@ -76,6 +76,10 @@ bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<
 			if (!listed)
 				continue;
 		}
+		// (an add-on a newer RenkuOS no longer needs: its kernel does the work, so it is not offered there)
+		const int builtIn = (int)target["renku_builtin"].Number();
+		if (builtIn > 0 && RenkuRevision() >= builtIn)
+			continue;
 		App app;
 		app.id = entry["id"].String();
 		app.name = entry["name"].String();
@@ -88,6 +92,8 @@ bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<
 		app.prereleases = target["prereleases"].Bool();
 		app.notes = target["notes"].String();
 		app.noOpen = target["noopen"].Bool();
+		app.home = target["home"].Bool();
+		app.reboot = target["reboot"].Bool();
 		if (target["needs"].IsArray()) {
 			for (const Json& need : target["needs"].Items())
 				app.needs.push_back(need.String());
