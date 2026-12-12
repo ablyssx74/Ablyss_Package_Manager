@@ -66,7 +66,9 @@ bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<
 	}
 	apps.clear();
 	for (const Json& entry : json["apps"].Items()) {
-		const Json& target = entry["targets"][platform.target.c_str()];
+		// (RenkuOS is Haiku to everything else; an app may have a build of its own for it, under "renku")
+		const bool renku = platform.target == "haiku" && RenkuRevision() > 0 && entry["targets"]["renku"].IsObject();
+		const Json& target = entry["targets"][renku ? "renku" : platform.target.c_str()];
 		if (!target.IsObject())
 			continue;
 		if (target["arches"].IsArray()) {

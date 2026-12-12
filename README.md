@@ -49,7 +49,8 @@ own) on what it is and does, its repository (one of ablyssx74's; others are igno
     {"id": "cricket", "name": "Cricket", "description": "Multi-server IRC client", "repo": "ablyssx74/cricket",
      "targets": {"arch": {"package": "cricket-irc-git"}, "haiku": {"package": "cricket"}}}
 
-`"arches": ["x86_64"]` in a target keeps an app off 32 bit systems, and `"noopen": true` leaves its Open button off.
+`"arches": ["x86_64"]` in a target keeps an app off 32 bit systems, and `"noopen": true` leaves its Open button off. A `"renku"` target is
+used on RenkuOS instead of `"haiku"`, and `"renku_builtin": <revision>` keeps a `"haiku"` target off RenkuOS of that revision or newer.
 
 ## License
 

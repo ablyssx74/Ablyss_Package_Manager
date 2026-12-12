@@ -235,6 +235,8 @@ std::string LaunchTarget(const Platform& platform, const std::string& package)
 	const std::string root = home ? "/boot/home/config" : "/boot/system";
 	std::string program = ProgramIn(root + "/data/deskbar/menu/Applications", file, package);
 	if (program.empty())
+		program = ProgramIn(root + "/data/deskbar/menu/Preferences", file, package);
+	if (program.empty())
 		program = ProgramIn(root + "/apps", file, package);
 	return program;
 #else
