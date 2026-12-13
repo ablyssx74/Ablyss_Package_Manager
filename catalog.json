@@ -210,7 +210,7 @@
     {"id": "freerdp_gfx",
      "name": "FreeRDP GFX",
      "description": "Remote desktop client for KDE's krdp",
-     "about": "Haiku's FreeRDP window with the graphics pipeline connected, so that servers which send their picture only that way, such as KDE's krdp, can be seen. It is a Terminal command: freerdp_gfx /u:NAME /v:ADDRESS /gfx:AVC420 /smart-sizing for a window you can resize, or /f for full screen. It installs beside the system's freerdp.",
+     "about": "Haiku's FreeRDP window with the graphics pipeline connected, so that servers which send their picture only that way, such as KDE's krdp, can be seen. It is a Terminal command: freerdp_gfx /u:NAME /p:PASSWORD /v:ADDRESS /gfx:AVC420 /smart-sizing for a window you can resize, or /f for full screen. Leave out /p:PASSWORD to be asked for it instead. It installs beside the system's freerdp.",
      "repo": "ablyssx74/freerdp_gfx",
      "targets": {"haiku": {"package": "freerdp_gfx", "noopen": true, "arches": ["x86_64"]}}}
   ]
