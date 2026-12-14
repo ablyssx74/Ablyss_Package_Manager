@@ -115,7 +115,7 @@
      "description": "DVR for HDHomeRun tuners",
      "about": "A video recorder for TV from a SiliconDust HDHomeRun network tuner (required): a channel guide, scheduled recordings in the background and a built-in DLNA server for watching them elsewhere.",
      "repo": "ablyssx74/HaikuDVR",
-     "targets": {"haiku": {"package": "HaikuDVR"}}},
+     "targets": {"haiku": {"package": "HaikuDVR"}, "vitruvian": {"package": "haikudvr", "needs": ["htv"], "about": "Live TV, a programme guide and scheduled recordings from SiliconDust HDHomeRun network tuners, with a web control page and a DLNA server. It plays with hTV, which is installed with it. Needs an HDHomeRun tuner on your network."}}},
     {"id": "screen-primary",
      "name": "Screen with primary monitor",
      "description": "Screen preferences with a Primary monitor setting",
