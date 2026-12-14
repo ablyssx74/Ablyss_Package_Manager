@@ -13,7 +13,7 @@
      "description": "Multi-server IRC client",
      "about": "An IRC chat client that can be on several servers at once. It supports SASL and CertFP sign-in, spell checking, highlighted and ignored words, emoticons and AI translation of messages with Gemini.",
      "repo": "ablyssx74/cricket",
-     "targets": {"arch": {"package": "cricket-irc-git", "about": "An IRC chat client that can be on several servers at once (the Qt version for Linux), with spell checking, highlighted and ignored words and emoticons. On KDE Plasma it can show the desktop wallpaper behind the chat."}, "haiku": {"package": "cricket"}}},
+     "targets": {"arch": {"package": "cricket-irc-git", "about": "An IRC chat client that can be on several servers at once (the Qt version for Linux), with spell checking, highlighted and ignored words and emoticons. On KDE Plasma it can show the desktop wallpaper behind the chat."}, "haiku": {"package": "cricket"}, "vitruvian": {"package": "cricket-irc"}}},
     {"id": "cricket-qt",
      "name": "Cricket (Qt)",
      "description": "The Qt version of Cricket",
