@@ -37,7 +37,7 @@
      "description": "Audio and video player",
      "about": "Plays video and audio from files or web addresses, using mpv. It has a 15-band equalizer, limiter, reverb and chorus.",
      "repo": "ablyssx74/hTV",
-     "targets": {"arch": {"package": "htv"}, "haiku": {"package": "hTV", "about": "Plays video and audio from files or web addresses, using mpv. Built with the Nebula NVIDIA driver, Zink and Haiku's Mesa in mind: it notices whether Nebula is installed and then plays with hardware acceleration, and otherwise draws with LLVM on several processor threads. It has a 15-band equalizer, limiter, reverb and chorus."}}},
+     "targets": {"arch": {"package": "htv"}, "haiku": {"package": "hTV", "about": "Plays video and audio from files or web addresses, using mpv. Built with the Nebula NVIDIA driver, Zink and Haiku's Mesa in mind: it notices whether Nebula is installed and then plays with hardware acceleration, and otherwise draws with LLVM on several processor threads. It has a 15-band equalizer, limiter, reverb and chorus."}, "vitruvian": {"package": "htv", "about": "Plays video and audio from files or web addresses, using mpv and OpenGL. It has a 15-band equalizer, limiter, reverb and chorus. Drag a file onto its window, or run it in Terminal with: hTV file"}}},
     {"id": "hsmt",
      "name": "SuperMusicThingy",
      "description": "SomaFM player",
