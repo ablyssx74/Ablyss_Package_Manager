@@ -43,7 +43,7 @@
      "description": "SomaFM player",
      "about": "Plays the internet radio stations of SomaFM: shuffle, favourites, song fading, notifications, a 15-band equalizer with limiter, spectrum displays and two spectrum games.",
      "repo": "ablyssx74/HaikuSuperMusicThingy",
-     "targets": {"arch": {"package": "haikusupermusicthingy"}, "haiku": {"package": "HaikuSuperMusicThingy"}}},
+     "targets": {"arch": {"package": "haikusupermusicthingy"}, "haiku": {"package": "HaikuSuperMusicThingy"}, "vitruvian": {"package": "haikusupermusicthingy", "about": "Plays the internet radio stations of SomaFM: shuffle, favourites, song fading, notifications, a 15-band equalizer with limiter, spectrum displays, two spectrum games and projectM visuals that follow the music."}}},
     {"id": "wine",
      "name": "Wine",
      "description": "Runs Windows programs",
