@@ -7,7 +7,7 @@
 namespace ablyss_package_manager {
 
 struct Platform {
-	std::string target;		// the catalog's name for this system: "arch" or "haiku"
+	std::string target;		// the catalog's name for this system: "arch", "haiku" or "vitruvian"
 	std::string arch;		// the architecture in package file names: "x86_64", "x86_gcc2", ...
 	std::string suffix;		// what a package file ends with
 	std::string title;		// for people

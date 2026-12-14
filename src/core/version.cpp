@@ -9,6 +9,17 @@ bool ParsePackageFile(const std::string& file, const std::string& suffix, Packag
 	if (file.size() <= suffix.size() || file.compare(file.size() - suffix.size(), suffix.size(), suffix) != 0)
 		return false;
 	const std::string stem = file.substr(0, file.size() - suffix.size());
+	// Debian (Vitruvian): "<name>_<version>-<release>_<arch>.deb"
+	if (suffix == ".deb") {
+		const size_t first = stem.find('_');
+		const size_t last = stem.rfind('_');
+		if (first == std::string::npos || first == 0 || last <= first + 1 || last + 1 >= stem.size())
+			return false;
+		result.name = stem.substr(0, first);
+		result.version = stem.substr(first + 1, last - first - 1);
+		result.arch = stem.substr(last + 1);
+		return true;
+	}
 	const size_t arch = stem.rfind('-');
 	if (arch == std::string::npos || arch == 0)
 		return false;

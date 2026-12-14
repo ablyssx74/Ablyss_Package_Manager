@@ -4,3 +4,4 @@ linux/pkg/
 linux/ablyss_package_manager/
 *.pkg.tar.zst
 *.hpkg
+/build-vitruvian/

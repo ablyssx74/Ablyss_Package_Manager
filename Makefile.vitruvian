@@ -1,0 +1,31 @@
+# The Vitruvian build: the Haiku window on Vitruvian's kits, packaged as a .deb (Linux uses CMake, Haiku Makefile.haiku).
+#   make -f Makefile.vitruvian            the program, in build-vitruvian/
+#   make -f Makefile.vitruvian package    a .deb of it
+VERSION  := $(shell cat VERSION | tr -d 'v \n')
+CXX      := g++
+PYTHON   ?= python3
+CXXFLAGS ?= -O2
+CXXFLAGS += -std=c++17 -Wall -Wextra -Wno-multichar -Isrc/core $(shell pkg-config --cflags vos) $(EXTRA_CPPFLAGS)
+SOURCES  := $(wildcard src/core/*.cpp) src/haiku/main.cpp
+BUILD    := build-vitruvian
+PROGRAM  := $(BUILD)/Ablyss_Package_Manager
+
+all: $(PROGRAM)
+
+$(BUILD)/app.rsrc: art/ablyss_package_manager.hvif VERSION haiku/mkrdef.py
+	@mkdir -p $(BUILD)
+	$(PYTHON) haiku/mkrdef.py art/ablyss_package_manager.hvif VERSION $(BUILD)/app.rdef
+	rc -o $@ $(BUILD)/app.rdef
+
+$(PROGRAM): $(SOURCES) $(wildcard src/core/*.h) $(BUILD)/app.rsrc
+	$(CXX) $(CXXFLAGS) $(SOURCES) -o $@ $(shell pkg-config --libs vos) -lcurl -lcrypto
+	xres -o $@ $(BUILD)/app.rsrc
+	cp catalog.json $(BUILD)/catalog.json
+
+package: $(PROGRAM)
+	./vitruvian/package.sh
+
+clean:
+	rm -rf $(BUILD)
+
+.PHONY: all package clean

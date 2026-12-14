@@ -28,7 +28,10 @@ namespace ablyss_package_manager {
 
 Platform CurrentPlatform()
 {
-#if defined(__HAIKU__)
+#if defined(__VOS__)
+	// Vitruvian: Haiku's programming interface on Debian, so .deb packages. (Its build flags do not define __HAIKU__.)
+	return {"vitruvian", "amd64", ".deb", "Vitruvian"};
+#elif defined(__HAIKU__)
 #if defined(__x86_64__)
 	return {"haiku", "x86_64", ".hpkg", "Haiku (64 bit)"};
 #elif __GNUC__ == 2
@@ -62,6 +65,21 @@ std::string InstalledVersion(const Platform& platform, const std::string& packag
 	if (!IsPackageName(package))
 		return "";
 	std::string best;
+	if (platform.target == "vitruvian") {
+		// (the name was checked above: nothing in it means anything to the shell)
+		FILE* pipe = popen(("LC_ALL=C dpkg-query -W -f='${db:Status-Status} ${Version}\\n' -- " + package
+			+ " 2>/dev/null").c_str(), "r");
+		if (pipe == nullptr)
+			return "";
+		char line[512];
+		while (fgets(line, sizeof(line), pipe) != nullptr) {
+			// (a removed package is still known to dpkg, as "config-files" or "not-installed")
+			if (strncmp(line, "installed ", 10) == 0)
+				best.assign(line + 10, strcspn(line + 10, "\r\n"));
+		}
+		pclose(pipe);
+		return best;
+	}
 	if (platform.target == "haiku") {
 		// the packages that are installed are the files in these two folders
 		const char* folders[] = {"/boot/system/packages", "/boot/home/config/packages"};
@@ -131,7 +149,10 @@ std::vector<std::string> InstallCommand(const Platform& platform, const std::vec
 			command.push_back("-H");
 		if (!ask)
 			command.push_back("-y");
-	} else
+	} else if (platform.target == "vitruvian")
+		// (apt, not dpkg: what the package depends on is fetched with it. A file is told from a name by its path)
+		command = {"/usr/bin/pkexec", "/usr/bin/apt-get", "install", "-y"};
+	else
 		command = {"pkexec", "pacman", "-U", "--noconfirm", "--"};
 #endif
 	command.insert(command.end(), files.begin(), files.end());
@@ -176,6 +197,7 @@ bool InstalledAs(const Platform& platform, const std::string& package, std::stri
 		name = found.name;
 		return IsPackageName(name);
 	}
+	// (Debian and Arch: an installed package goes by its name)
 	name = package;
 	return !InstalledVersion(platform, package).empty();
 }
@@ -239,6 +261,41 @@ std::string LaunchTarget(const Platform& platform, const std::string& package)
 	if (program.empty())
 		program = ProgramIn(root + "/apps", file, package);
 	return program;
+#elif defined(__VOS__)
+	(void)platform;
+	FILE* pipe = popen(("LC_ALL=C dpkg-query -L -- " + package + " 2>/dev/null").c_str(), "r");
+	if (pipe == nullptr)
+		return "";
+	// the entry in the Deskbar's menu if there is one, else the program in apps or preferences; of several, the one named
+	// like the package
+	std::string best;
+	int bestRank = 0;
+	char line[PATH_MAX];
+	while (fgets(line, sizeof(line), pipe) != nullptr) {
+		const std::string path(line, strcspn(line, "\r\n"));
+		const size_t slash = path.rfind('/');
+		if (slash == std::string::npos)
+			continue;
+		const std::string folder = path.substr(0, slash);
+		int rank = 0;
+		if (folder == "/system/data/deskbar/menu/Applications" || folder == "/system/data/deskbar/menu/Preferences")
+			rank = 4;
+		else if (folder == "/system/apps" || folder == "/system/preferences")
+			rank = 2;
+		else
+			continue;
+		if (strcasecmp(path.c_str() + slash + 1, package.c_str()) == 0)
+			rank++;
+		char real[PATH_MAX];
+		struct stat info;
+		if (rank <= bestRank || realpath(path.c_str(), real) == nullptr || stat(real, &info) != 0
+			|| !S_ISREG(info.st_mode) || (info.st_mode & 0111) == 0)
+			continue;
+		best = real;
+		bestRank = rank;
+	}
+	pclose(pipe);
+	return best;
 #else
 	(void)platform;
 	FILE* pipe = popen(("LC_ALL=C pacman -Qlq -- " + package + " 2>/dev/null").c_str(), "r");
@@ -283,6 +340,12 @@ std::vector<std::string> RemoveCommand(const Platform& platform, const std::stri
 			command.push_back("-H");
 		if (!ask)
 			command.push_back("-y");
+	} else if (platform.target == "vitruvian") {
+		// (simulating needs no rights: apt-get -s only says what it would do, in lines beginning "Remv ")
+		if (ask)
+			command = {"/usr/bin/apt-get", "-s", "remove"};
+		else
+			command = {"/usr/bin/pkexec", "/usr/bin/apt-get", "remove", "-y"};
 	} else if (ask)
 		command = {"pacman", "-R", "--print", "--print-format", "%n", "--"};
 	else
@@ -391,7 +454,7 @@ std::string CacheFolder()
 {
 	const char* home = getenv("HOME");
 	std::string folder = home != nullptr ? home : "/tmp";
-#ifdef __HAIKU__
+#if defined(__HAIKU__) || defined(__VOS__)
 	folder += "/config/cache";
 #else
 	const char* cache = getenv("XDG_CACHE_HOME");

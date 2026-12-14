@@ -1,4 +1,5 @@
-// The Haiku window of the Ablyss Package Manager, made with Haiku's own kits. Everything that is not a window is in
+// The Haiku window of the Ablyss Package Manager, made with Haiku's own kits; Vitruvian, which has the same kits, uses
+// it too. Everything that is not a window is in
 // ../core.
 //
 //     Ablyss_Package_Manager              the window
@@ -49,7 +50,17 @@ const char* const kSignature = "application/x-vnd.ablyss-packagemanager";
 
 // The programs that can be restarted from here once they have been installed
 const char* const kDockSignature = "application/x-vnd.hdesktop";
+#ifdef __VOS__
+const char* const kSystemFolder = "/system";
+const char* const kDockFile = "/system/apps/hdesktop";
+const char* const kRemoveByHand = "sudo apt remove ";
+const char* const kInstallByHand = "sudo apt install";
+#else
+const char* const kSystemFolder = "/boot/system";
 const char* const kDockFile = "/boot/system/apps/hdesktop";
+const char* const kRemoveByHand = "pkgman uninstall ";
+const char* const kInstallByHand = "pkgman install";
+#endif
 const char* const kSnakeSignature = "application/x-vnd.snaketracker-server";
 // (what SnakeTracker's server is told, as its own update window tells it: snaketracker_server.cpp)
 const uint32 kSnakeHandled = 'SnUH';	// an installation is looked after: it is not to ask about the changed package itself
@@ -80,8 +91,8 @@ struct News {
 
 std::string DataCatalog()
 {
-	const char* installed = "/boot/system/data/ablyss_package_manager/catalog.json";
-	if (access(installed, R_OK) == 0)
+	const std::string installed = std::string(kSystemFolder) + "/data/ablyss_package_manager/catalog.json";
+	if (access(installed.c_str(), R_OK) == 0)
 		return installed;
 	app_info info;
 	BPath path;
@@ -756,9 +767,13 @@ private:
 		fWorker = std::thread([app, name, home, round, to, platform]() {
 			std::string output;
 			RunCommand(RemoveCommand(platform, name, home, true), output, "no\n");
-			// "    uninstall package name-version", one line for each
+			// pkgman: "    uninstall package name-version"; apt-get -s: "Remv name [version]"; one line for each
 			std::string list;
+#ifdef __VOS__
+			const std::string mark = "Remv ";
+#else
 			const std::string mark = "uninstall package ";
+#endif
 			for (size_t at = output.find(mark); at != std::string::npos; at = output.find(mark, at + 1)) {
 				const size_t start = at + mark.size();
 				const size_t end = output.find_first_of("\r\n", start);
@@ -794,7 +809,7 @@ private:
 			BString question;
 			question.SetToFormat("Uninstall %s?\n\nThese packages will be removed:%s", title.c_str(), list.c_str());
 			if (id == "snaketracker")
-				question << "\n\nRestart the computer afterwards to be back on Haiku's own Tracker and Deskbar.";
+				question << "\n\nRestart the computer afterwards to be back on the system's own Tracker and Deskbar.";
 			BAlert* alert = new BAlert("uninstall", question.String(), "Cancel", "Uninstall", nullptr, B_WIDTH_AS_USUAL,
 				B_WARNING_ALERT);
 			alert->SetShortcut(0, B_ESCAPE);
@@ -805,7 +820,7 @@ private:
 			fBusy = false;
 			if (list.empty()) {
 				fFailedApp = id;
-				fFailedText = std::string("It could not be worked out what would be removed. To do it by hand:  pkgman uninstall ")
+				fFailedText = std::string("It could not be worked out what would be removed. To do it by hand:  ") + kRemoveByHand
 					+ name + "\n" + plan->GetString("output", "");
 			}
 			Look(false);
@@ -823,7 +838,7 @@ private:
 			else {
 				if (output.size() > 600)
 					output.erase(0, output.size() - 600);
-				text = "Uninstalling failed. To do it by hand:  pkgman uninstall " + name + "\n" + output;
+				text = std::string("Uninstalling failed. To do it by hand:  ") + kRemoveByHand + name + "\n" + output;
 			}
 			BMessage done(kDone);
 			done.AddInt32("round", round);
@@ -937,7 +952,7 @@ private:
 					}
 					if (output.size() > 600)
 						output.erase(0, output.size() - 600);
-					text = "The installation failed. To do it by hand:  pkgman install";
+					text = std::string("The installation failed. To do it by hand:  ") + kInstallByHand;
 					for (const std::string& file : files)
 						text += " " + file;
 					text += "\n" + output;

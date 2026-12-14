@@ -1,6 +1,6 @@
 # Ablyss Package Manager
 
-Installs and updates ablyssx74's own apps on Haiku, Renku, and Arch Linux / CachyOS, and shows what changed before an update. Installed apps can be opened and uninstalled from it. On Haiku, when old package copies left in the system make an
+Installs and updates ablyssx74's own apps on Haiku, Renku, Arch Linux / CachyOS and Vitruvian, and shows what changed before an update. Installed apps can be opened and uninstalled from it. On Haiku, when old package copies left in the system make an
 installation fail, it says so and offers to move them out of the way.
 
 It lists the apps in `catalog.json` that run on the system it is on. For each one it looks at the releases of the app's
@@ -25,6 +25,14 @@ Needs Qt 6, libcurl and OpenSSL. As a package: `cd linux && makepkg -si`.
 
 Needs `curl_devel` and `openssl3_devel`.
 
+## Vitruvian
+
+    make -f Makefile.vitruvian            # build-vitruvian/Ablyss_Package_Manager
+    make -f Makefile.vitruvian package    # build-vitruvian/ablyss-package-manager_<version>-1_amd64.deb
+
+It is the Haiku window on Vitruvian's kits, installing with `pkexec apt-get`. The package depends on the exact `vos`
+version it was built on. Needs `libcurl4-openssl-dev` and `libssl-dev`.
+
 ## What a release needs to show up
 
 A file named like a package, attached to a release that is not a draft or pre-release:
@@ -33,6 +41,7 @@ A file named like a package, attached to a release that is not a draft or pre-re
 |---|---|
 | Arch / CachyOS | `<package>-<version>-<release>-x86_64.pkg.tar.zst` |
 | Haiku | `<package>-<version>-<release>-x86_64.hpkg` or `-x86_gcc2.hpkg` |
+| Vitruvian | `<package>_<version>-<release>_amd64.deb` or `<package>_<version>_all.deb` |
 
 Linux packages should be built for any x86-64 processor (not with `-march=native`).
 

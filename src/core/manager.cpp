@@ -152,7 +152,7 @@ Status Judge(const std::string& releases, const App& app, const Platform& platfo
 			const std::string name = asset["name"].String();
 			PackageFile file;
 			if (!ParsePackageFile(name, platform.suffix, file) || file.name != app.package
-				|| (file.arch != platform.arch && file.arch != "any") || !IsPackageName(name))
+				|| (file.arch != platform.arch && file.arch != "any" && file.arch != "all") || !IsPackageName(name))
 				continue;
 			Found one;
 			one.offer.version = file.version;
