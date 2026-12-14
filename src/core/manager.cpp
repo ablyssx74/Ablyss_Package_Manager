@@ -213,6 +213,40 @@ Status Judge(const std::string& releases, const App& app, const Platform& platfo
 	return status;
 }
 
+// GitHub gives a repository's releases a page at a time, newest first
+static const size_t kPerPage = 50;
+static const size_t kMostPages = 10;
+
+// Releases of one repository may carry different programs, and those of one that is released often push another's out of
+// the first page. So while nothing is found for the app, the next page is asked for and added to "releases" (and to the
+// kept answer, for the next app of that repository). false: GitHub could not be asked, and why says why.
+static bool LookFurtherBack(std::string& releases, const App& app, const Platform& platform, const std::string& installed,
+	const std::string& kept, std::string& why)
+{
+	while (Judge(releases, app, platform, installed).state == State::kNoDownload) {
+		Json json;
+		if (!Json::Parse(releases, json) || !json.IsArray())
+			return true;
+		// (a page that was not full was the last one)
+		const size_t count = json.Items().size();
+		if (count == 0 || count % kPerPage != 0 || count / kPerPage >= kMostPages)
+			return true;
+
+		std::string page;
+		if (!Fetch(kApi + app.repo + "/releases?per_page=" + std::to_string(kPerPage) + "&page="
+				+ std::to_string(count / kPerPage + 1), page, why))
+			return false;
+		Json more;
+		if (!Json::Parse(page, more) || !more.IsArray() || more.Items().empty())
+			return true;
+		// the two lists made one
+		releases.erase(releases.find_last_of(']'));
+		releases += "," + page.substr(page.find('[') + 1);
+		WriteFile(kept, releases);
+	}
+	return true;
+}
+
 Status Check(const App& app, const Platform& platform, bool fresh)
 {
 	// several apps may live in one repository: one question serves them all
@@ -230,7 +264,7 @@ Status Check(const App& app, const Platform& platform, bool fresh)
 	const bool recent = have && age >= 0 && age < (fresh ? 15 : 1800);
 	if (!recent || !ReadFile(kept, releases)) {
 		std::string why;
-		if (Fetch(kApi + app.repo + "/releases?per_page=50", releases, why)) {
+		if (Fetch(kApi + app.repo + "/releases?per_page=" + std::to_string(kPerPage), releases, why)) {
 			WriteFile(kept, releases);
 		} else {
 			error = "Could not ask GitHub: " + why + ".";
@@ -243,7 +277,11 @@ Status Check(const App& app, const Platform& platform, bool fresh)
 			error += " Showing the last answer.";
 		}
 	}
-	Status status = Judge(releases, app, platform, InstalledVersion(platform, app.package));
+	const std::string installed = InstalledVersion(platform, app.package);
+	std::string why;
+	if (!LookFurtherBack(releases, app, platform, installed, kept, why) && error.empty())
+		error = "Could not ask GitHub: " + why + ".";
+	Status status = Judge(releases, app, platform, installed);
 	if (status.error.empty())
 		status.error = error;
 	return status;
