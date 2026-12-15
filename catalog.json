@@ -128,7 +128,7 @@
      "description": "Shows the running game's frame rate",
      "about": "A small window with the frame rate of the running game, also for games without a counter of their own, such as Windows games under Wine: frames per second, the slowest 1%, graphics card, processor and memory use. It counts Vulkan and DirectX (DXVK) programs, and OpenGL ones with the Nebula driver. It is installed for you only (your home folder); start games after installing it.",
      "repo": "ablyssx74/FrameMeter",
-     "targets": {"haiku": {"package": "framemeter", "home": true, "arches": ["x86_64"]}}},
+     "targets": {"haiku": {"package": "framemeter", "home": true, "arches": ["x86_64"]}, "vitruvian": {"package": "framemeter", "about": "A small window with the frame rate of the running game, also for games without a counter of their own, such as Windows games under Wine: frames per second, the slowest 1%, graphics card (NVIDIA), processor and memory use. It counts Vulkan and DirectX (DXVK) programs. Start games after installing it."}}},
     {"id": "gltoggle",
      "name": "GLToggle",
      "description": "Switches between the Mesa and Nebula drivers",
