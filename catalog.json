@@ -215,6 +215,12 @@
      "repo": "ablyssx74/freerdp_gfx",
      "targets": {"haiku": {"package": "freerdp_gfx", "noopen": true, "arches": ["x86_64"]}, "vitruvian": {"package": "freerdp-gfx", "noopen": true, "about": "A remote desktop window for Vitruvian that shows the picture from servers which send it through the graphics pipeline, such as KDE's krdp. It is a Terminal command: freerdp_gfx /u:NAME /v:ADDRESS /gfx:AVC420 /smart-sizing for a window you can resize, or /f for full screen. It asks for the password in Terminal."}}},
     {"id": "vos_nvidia", "name": "NVIDIA Driver Setup", "description": "NVIDIA's open driver for Vitruvian", "about": "Installs or removes Debian's NVIDIA driver with the open kernel modules, for GTX 16 and RTX 20 to 40 cards. Installing this changes nothing: press Open, read the warnings, and type install. Known problem with this driver: Firefox can freeze the whole computer. Remove the driver here before uninstalling this.", "repo": "ablyssx74/vos-nvidia",
-     "targets": {"vitruvian": {"package": "vos-nvidia"}}}
+     "targets": {"vitruvian": {"package": "vos-nvidia"}}},
+    {"id": "konsole_addon",
+     "name": "Konsole Tracker add-on",
+     "description": "Open Konsole in a folder from Tracker",
+     "about": "Adds Open konsole to the Add-ons menu of Tracker's folders and files, which opens Konsole in that folder. Installing it also installs Konsole, with its KDE libraries.",
+     "repo": "ablyssx74/Haiku-OS-Konsole-Tracker-Add-on",
+     "targets": {"vitruvian": {"package": "konsole-tracker-addon", "noopen": true}}}
   ]
 }
