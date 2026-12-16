@@ -221,6 +221,12 @@
      "description": "Open Konsole in a folder from Tracker",
      "about": "Adds Open konsole to the Add-ons menu of Tracker's folders and files, which opens Konsole in that folder. Installing it also installs Konsole, with its KDE libraries.",
      "repo": "ablyssx74/Haiku-OS-Konsole-Tracker-Add-on",
-     "targets": {"vitruvian": {"package": "konsole-tracker-addon", "noopen": true}}}
+     "targets": {"vitruvian": {"package": "konsole-tracker-addon", "noopen": true}}},
+    {"id": "pe",
+     "name": "Pe",
+     "description": "Programmer's text editor",
+     "about": "The programmer's editor of BeOS and Haiku: syntax colouring and a function menu for many languages, regular-expression search and replace, grep, diff, projects and extensions.",
+     "repo": "ablyssx74/Pe",
+     "targets": {"vitruvian": {"package": "pe"}}}
   ]
 }
