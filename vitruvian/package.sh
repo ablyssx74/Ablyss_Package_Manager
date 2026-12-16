@@ -2,7 +2,7 @@
 # Builds build-vitruvian/ablyss-package-manager_<version>-<release>_amd64.deb (run make -f Makefile.vitruvian first).
 set -e
 cd "$(dirname "$0")/.."
-ver=$(tr -d 'v \r\n' < VERSION)-1
+ver=$(tr -d 'v \r\n' < VERSION)-2
 vos=$(dpkg-query -W -f='${Version}' vos)
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
@@ -25,7 +25,7 @@ Package: ablyss-package-manager
 Version: $ver
 Architecture: amd64
 Maintainer: ablyssx74 <noreply@users.noreply.github.com>
-Depends: vos (= $vos), libcurl4t64, libssl3t64, apt, pkexec
+Depends: vos (>= 0.7.0+git250), vos (<< 0.8~), libcurl4t64, libssl3t64, apt, pkexec
 Section: admin
 Priority: optional
 Description: Ablyss Package Manager for Vitruvian
