@@ -28,6 +28,15 @@ std::vector<std::string> InstallCommand(const Platform& platform, const std::vec
 // (with ask set, on Haiku: only what it would install is told, and pkgman is to be answered "no")
 // (with home set, on Haiku: for this user only, pkgman --home)
 
+// Vitruvian: what installing package files would do besides installing them, read from a simulation (which needs no
+// rights). apt fetches whatever a package depends on, a newer system too, and with -y it asks about none of it.
+struct InstallPlan {
+	std::string systemFrom, systemTo;		// vos would be upgraded from one version to the other (both empty: it would not)
+	std::vector<std::string> removed;		// installed packages that would go: "name [version]"
+};
+std::vector<std::string> SimulateCommand(const std::vector<std::string>& files);
+InstallPlan ReadInstallPlan(const std::string& output);
+
 // RenkuOS: the revision after the "+" in the kernel's version (hrev60072+1418 is 1418). 0 on any other system.
 int RenkuRevision();
 

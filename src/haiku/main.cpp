@@ -179,6 +179,35 @@ bool RunCommand(const std::vector<std::string>& command, std::string& output, co
 	return waitpid(child, &result, 0) == child && WIFEXITED(result) && WEXITSTATUS(result) == 0;
 }
 
+// Whether the downloaded files may be installed. On Vitruvian apt is asked first what it would do: an app must not bring a
+// new V\OS with it, and takes no other package away unless that is agreed to. If not, text says why.
+bool MayInstall(const Platform& platform, const std::string& name, const std::vector<std::string>& files, std::string& text)
+{
+	if (platform.target != "vitruvian")
+		return true;
+	std::string output;
+	if (!RunCommand(SimulateCommand(files), output))
+		return true;		// (apt cannot do it: the installation fails the same way, and says why)
+	const InstallPlan plan = ReadInstallPlan(output);
+	if (!plan.systemTo.empty()) {
+		text = name + " needs a newer V\\OS (you have " + plan.systemFrom + "). Nothing was installed.\n"
+			"Installing it would also update V\\OS to " + plan.systemTo + ". Update your system first, then install it again.";
+		return false;
+	}
+	if (plan.removed.empty())
+		return true;
+	std::string question = "Installing " + name + " will remove these packages:";
+	for (const std::string& package : plan.removed)
+		question += "\n    " + package;
+	BAlert* alert = new BAlert("install", question.c_str(), "Cancel", "Install and remove them", nullptr, B_WIDTH_AS_USUAL,
+		B_WARNING_ALERT);
+	alert->SetShortcut(0, B_ESCAPE);
+	if (alert->Go() == 1)
+		return true;
+	text = "Nothing was installed.";
+	return false;
+}
+
 class AppItem : public BListItem {
 public:
 	explicit AppItem(const char* name) : fName(name), fState("Looking" B_UTF8_ELLIPSIS) {}
@@ -926,6 +955,8 @@ private:
 			bool installed = false;
 			if (!ok) {
 				text = error;
+			} else if (!MayInstall(platform, app.name, files, text)) {
+				// (text says why not)
 			} else {
 				BMessage message(kInstalling);
 				message.AddInt32("round", round);

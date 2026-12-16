@@ -326,6 +326,38 @@ std::string LaunchTarget(const Platform& platform, const std::string& package)
 #endif
 }
 
+std::vector<std::string> SimulateCommand(const std::vector<std::string>& files)
+{
+	std::vector<std::string> command = {"/usr/bin/apt-get", "-s", "install"};
+	command.insert(command.end(), files.begin(), files.end());
+	return command;
+}
+
+InstallPlan ReadInstallPlan(const std::string& output)
+{
+	// "Inst name [installed] (new where [arch])" and "Remv name [installed]", a line for each
+	InstallPlan plan;
+	size_t start = 0;
+	while (start < output.size()) {
+		size_t end = output.find('\n', start);
+		if (end == std::string::npos)
+			end = output.size();
+		const std::string line = output.substr(start, end - start);
+		start = end + 1;
+		if (line.compare(0, 10, "Inst vos [") == 0) {
+			const size_t close = line.find(']', 10), open = line.find('(', 10);
+			if (close != std::string::npos && open != std::string::npos) {
+				plan.systemFrom = line.substr(10, close - 10);
+				plan.systemTo = line.substr(open + 1, line.find(' ', open) - open - 1);
+			}
+		} else if (line.compare(0, 5, "Remv ") == 0) {
+			const size_t close = line.find(']');
+			plan.removed.push_back(line.substr(5, close == std::string::npos ? std::string::npos : close - 4));
+		}
+	}
+	return plan;
+}
+
 std::vector<std::string> RemoveCommand(const Platform& platform, const std::string& name, bool home, bool ask)
 {
 	std::vector<std::string> command;

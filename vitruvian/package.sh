@@ -2,7 +2,7 @@
 # Builds build-vitruvian/ablyss-package-manager_<version>-<release>_amd64.deb (run make -f Makefile.vitruvian first).
 set -e
 cd "$(dirname "$0")/.."
-ver=$(tr -d 'v \r\n' < VERSION)-2
+ver=$(tr -d 'v \r\n' < VERSION)-1
 vos=$(dpkg-query -W -f='${Version}' vos)
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
