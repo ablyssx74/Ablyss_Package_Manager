@@ -17,6 +17,7 @@ struct App {
 	std::string package;		// its name on this system
 	std::string notes;			// said in place of release notes: the releases it comes with are another program's
 	bool noOpen = false;		// nothing of it is meant to be opened from here
+	std::string image;			// a file the system image itself comes with, when it has this app built in (not a package)
 	std::vector<std::string> needs;	// ids of apps in the list whose packages this one needs
 	bool prereleases = false;	// releases marked as pre-releases count too
 	bool home = false;			// installed for this user only (Haiku: pkgman --home)

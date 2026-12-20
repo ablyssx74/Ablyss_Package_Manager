@@ -94,6 +94,7 @@ bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<
 		app.prereleases = target["prereleases"].Bool();
 		app.notes = target["notes"].String();
 		app.noOpen = target["noopen"].Bool();
+		app.image = target["image"].String();
 		app.home = target["home"].Bool();
 		app.reboot = target["reboot"].Bool();
 		if (target["needs"].IsArray()) {
@@ -282,6 +283,14 @@ Status Check(const App& app, const Platform& platform, bool fresh)
 	if (!LookFurtherBack(releases, app, platform, installed, kept, why) && error.empty())
 		error = "Could not ask GitHub: " + why + ".";
 	Status status = Judge(releases, app, platform, installed);
+	// An app the system image has built in (Wine on the new V\OS) is no package, and is not found by name: it is there when
+	// its file is. Which release it is cannot be told, so it is not offered again, only said to be there.
+	struct stat inImage;
+	if (installed.empty() && !app.image.empty() && app.image[0] == '/' && stat(app.image.c_str(), &inImage) == 0) {
+		status.installed = "part of the system image";
+		if (status.state == State::kNotInstalled || status.state == State::kUpdate)
+			status.state = State::kCurrent;
+	}
 	if (status.error.empty())
 		status.error = error;
 	return status;

@@ -49,7 +49,7 @@
      "description": "Runs Windows programs",
      "about": "Wine lets you run Windows programs without Windows. This build adds Haiku support, with Vulkan and DXVK for 3D programs.",
      "repo": "ablyssx74/wine",
-     "targets": {"arch": {"package": "wine-mimalloc", "noopen": true, "about": "Wine lets you run Windows programs without Windows. This is Wine 11.23 with a faster memory allocator (mimalloc) and fonts set up for programs such as Steam. It takes the place of the system's wine package."}, "haiku": {"package": "wine11", "noopen": true, "arches": ["x86_64"]}, "vitruvian": {"package": "vos-wine", "noopen": true, "about": "Wine lets you run Windows programs without Windows. This is Wine 11.23 for Vitruvian, with its own title bars and Deskbar entries, and DXVK for 3D programs. Run a program in a terminal with: vos-wine program.exe"}}},
+     "targets": {"arch": {"package": "wine-mimalloc", "noopen": true, "about": "Wine lets you run Windows programs without Windows. This is Wine 11.23 with a faster memory allocator (mimalloc) and fonts set up for programs such as Steam. It takes the place of the system's wine package."}, "haiku": {"package": "wine11", "noopen": true, "arches": ["x86_64"]}, "vitruvian": {"package": "vos-wine", "noopen": true, "image": "/usr/lib/vos-wine/bin/wine", "about": "Wine lets you run Windows programs without Windows. This is Wine 11.23 for Vitruvian, with its own title bars and Deskbar entries, and DXVK for 3D programs. Run a program in a terminal with: vos-wine program.exe"}}},
     {"id": "wine_compat",
      "name": "Wine 32-bit add-on",
      "description": "Kernel add-on that lets Wine run 32-bit programs",
