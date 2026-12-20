@@ -55,11 +55,16 @@ const char* const kSystemFolder = "/system";
 const char* const kDockFile = "/system/apps/hdesktop";
 const char* const kRemoveByHand = "sudo apt remove ";
 const char* const kInstallByHand = "sudo apt install";
+// (the stateless system adds apps with vos-bundle)
+static const char* RemoveByHand() { return ablyss_package_manager::StatelessSystem() ? "sudo vos-bundle remove " : kRemoveByHand; }
+static const char* InstallByHand() { return ablyss_package_manager::StatelessSystem() ? "sudo vos-bundle install" : kInstallByHand; }
 #else
 const char* const kSystemFolder = "/boot/system";
 const char* const kDockFile = "/boot/system/apps/hdesktop";
 const char* const kRemoveByHand = "pkgman uninstall ";
 const char* const kInstallByHand = "pkgman install";
+static const char* RemoveByHand() { return kRemoveByHand; }
+static const char* InstallByHand() { return kInstallByHand; }
 #endif
 const char* const kSnakeSignature = "application/x-vnd.snaketracker-server";
 // (what SnakeTracker's server is told, as its own update window tells it: snaketracker_server.cpp)
@@ -849,7 +854,7 @@ private:
 			fBusy = false;
 			if (list.empty()) {
 				fFailedApp = id;
-				fFailedText = std::string("It could not be worked out what would be removed. To do it by hand:  ") + kRemoveByHand
+				fFailedText = std::string("It could not be worked out what would be removed. To do it by hand:  ") + RemoveByHand()
 					+ name + "\n" + plan->GetString("output", "");
 			}
 			Look(false);
@@ -867,7 +872,7 @@ private:
 			else {
 				if (output.size() > 600)
 					output.erase(0, output.size() - 600);
-				text = std::string("Uninstalling failed. To do it by hand:  ") + kRemoveByHand + name + "\n" + output;
+				text = std::string("Uninstalling failed. To do it by hand:  ") + RemoveByHand() + name + "\n" + output;
 			}
 			BMessage done(kDone);
 			done.AddInt32("round", round);
@@ -983,7 +988,7 @@ private:
 					}
 					if (output.size() > 600)
 						output.erase(0, output.size() - 600);
-					text = std::string("The installation failed. To do it by hand:  ") + kInstallByHand;
+					text = std::string("The installation failed. To do it by hand:  ") + InstallByHand();
 					for (const std::string& file : files)
 						text += " " + file;
 					text += "\n" + output;

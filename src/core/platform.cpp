@@ -76,6 +76,11 @@ static bool Stateless()
 	return known == 1;
 }
 
+bool StatelessSystem()
+{
+	return Stateless();
+}
+
 // A line of the registry's file for a bundle ("info": name=, version=, ...; "files": one path in a line); the file when the
 // bundle is not installed.
 static FILE* OpenBundleFile(const std::string& package, const char* file)
@@ -194,8 +199,12 @@ std::vector<std::string> InstallCommand(const Platform& platform, const std::vec
 		if (!ask)
 			command.push_back("-y");
 	} else if (platform.target == "vitruvian" && Stateless()) {
-		// (a bundle at a time: vos-bundle takes one file, and fetches what the package depends on itself)
-		command = {"/usr/bin/pkexec", "/bin/sh", "-c", "for f in \"$@\"; do /usr/bin/vos-bundle install \"$f\" || exit 1; done",
+		// (a bundle at a time: vos-bundle takes one file, and fetches what the package depends on itself. It has no update: an
+		// app that is installed is taken off first, and then the new one goes on)
+		command = {"/usr/bin/pkexec", "/bin/sh", "-c",
+			"for f in \"$@\"; do n=$(/usr/bin/dpkg-deb -f \"$f\" Package) || exit 1; "
+			"if [ -d /data/bundles/\"$n\" ]; then /usr/bin/vos-bundle remove \"$n\" || exit 1; fi; "
+			"/usr/bin/vos-bundle install \"$f\" || exit 1; done",
 			"vos-bundle"};
 	} else if (platform.target == "vitruvian")
 		// (apt, not dpkg: what the package depends on is fetched with it. A file is told from a name by its path)

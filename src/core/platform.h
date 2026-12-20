@@ -19,6 +19,9 @@ Platform CurrentPlatform();
 // A package name that is safe to hand to other programs
 bool IsPackageName(const std::string& name);
 
+// Whether this is the stateless V\OS, where apps are bundles added with vos-bundle (the old one uses apt).
+bool StatelessSystem();
+
 // The installed version ("version-release") of a package, empty if it is not installed
 std::string InstalledVersion(const Platform& platform, const std::string& package);
 
