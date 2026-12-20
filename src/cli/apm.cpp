@@ -33,7 +33,17 @@ using namespace ablyss_package_manager;
 
 namespace {
 
-const char* kInstalledCatalog = "/system/data/ablyss_package_manager/catalog.json";
+// the catalog that comes with the program: its own package's, or the window's
+const char* kCatalogFiles[] = {"/usr/share/apm/catalog.json", "/system/data/ablyss_package_manager/catalog.json"};
+
+std::string InstalledCatalog()
+{
+	for (const char* file : kCatalogFiles) {
+		if (access(file, R_OK) == 0)
+			return file;
+	}
+	return kCatalogFiles[0];
+}
 
 std::string Lower(std::string text)
 {
@@ -99,7 +109,7 @@ int Run(std::vector<std::string> command)
 }
 
 struct Options {
-	std::string catalog = kInstalledCatalog;
+	std::string catalog = InstalledCatalog();
 	bool fresh = false;
 	bool dryRun = false;
 };
