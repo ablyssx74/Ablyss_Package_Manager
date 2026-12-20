@@ -8,12 +8,19 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 mkdir -p "$root/DEBIAN" "$root/system/apps" "$root/system/data/ablyss_package_manager" \
-	"$root/system/data/deskbar/menu/Applications"
+	"$root/system/data/deskbar/menu/Applications" "$root/usr/share/vos/bundle-recipes"
 install -m 755 build-vitruvian/Ablyss_Package_Manager "$root/system/apps/Ablyss_Package_Manager"
 strip "$root/system/apps/Ablyss_Package_Manager"
 xres -o "$root/system/apps/Ablyss_Package_Manager" build-vitruvian/app.rsrc
 install -m 644 catalog.json "$root/system/data/ablyss_package_manager/catalog.json"
 ln -s ../../../../apps/Ablyss_Package_Manager "$root/system/data/deskbar/menu/Applications/Ablyss Package Manager"
+# vos-bundle applies this setup recipe (data, not code) after the files are in
+cat > "$root/usr/share/vos/bundle-recipes/ablyss-package-manager" <<'END'
+# The icon, the signature and the version of the application, from its resources.
+resattr /system/apps/Ablyss_Package_Manager
+mimeset /system/apps/Ablyss_Package_Manager
+END
+chmod 644 "$root/usr/share/vos/bundle-recipes/ablyss-package-manager"
 cat > "$root/DEBIAN/postinst" <<'END'
 #!/bin/sh
 # a .deb carries no file attributes, and icons and signatures are looked up in them: copied from the resources
