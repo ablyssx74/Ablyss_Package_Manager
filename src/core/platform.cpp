@@ -60,12 +60,56 @@ bool IsPackageName(const std::string& name)
 	return true;
 }
 
+// The new, stateless V\OS: /usr and /system are read-only and apps are added as "bundles" with vos-bundle (the old V\OS is
+// Debian with apt). It is told by that program and by /data being a disk of its own, where the bundles are kept; the
+// registry there is readable by everyone.
+static const char* const kBundles = "/data/bundles";
+
+static bool Stateless()
+{
+	static int known = -1;
+	if (known < 0) {
+		struct stat root, data;
+		known = access("/usr/bin/vos-bundle", X_OK) == 0 && stat("/", &root) == 0 && stat("/data", &data) == 0
+			&& root.st_dev != data.st_dev && stat(kBundles, &root) == 0 && S_ISDIR(root.st_mode);
+	}
+	return known == 1;
+}
+
+// A line of the registry's file for a bundle ("info": name=, version=, ...; "files": one path in a line); the file when the
+// bundle is not installed.
+static FILE* OpenBundleFile(const std::string& package, const char* file)
+{
+	return fopen((std::string(kBundles) + "/" + package + "/" + file).c_str(), "r");
+}
+
+static std::string BundleVersion(const std::string& package)
+{
+	FILE* info = OpenBundleFile(package, "info");
+	if (info == nullptr)
+		return "";
+	std::string version;
+	char line[512];
+	while (fgets(line, sizeof(line), info) != nullptr) {
+		if (strncmp(line, "version=", 8) == 0)
+			version.assign(line + 8, strcspn(line + 8, "\r\n"));
+	}
+	fclose(info);
+	return version;
+}
+
 std::string InstalledVersion(const Platform& platform, const std::string& package)
 {
 	if (!IsPackageName(package))
 		return "";
 	std::string best;
 	if (platform.target == "vitruvian") {
+		// (on the stateless system an app is a bundle; what the image came with is still dpkg's)
+		if (Stateless()) {
+			const std::string version = BundleVersion(package);
+			if (!version.empty())
+				return version;
+		}
 		// (the name was checked above: nothing in it means anything to the shell)
 		FILE* pipe = popen(("LC_ALL=C dpkg-query -W -f='${db:Status-Status} ${Version}\\n' -- " + package
 			+ " 2>/dev/null").c_str(), "r");
@@ -149,6 +193,10 @@ std::vector<std::string> InstallCommand(const Platform& platform, const std::vec
 			command.push_back("-H");
 		if (!ask)
 			command.push_back("-y");
+	} else if (platform.target == "vitruvian" && Stateless()) {
+		// (a bundle at a time: vos-bundle takes one file, and fetches what the package depends on itself)
+		command = {"/usr/bin/pkexec", "/bin/sh", "-c", "for f in \"$@\"; do /usr/bin/vos-bundle install \"$f\" || exit 1; done",
+			"vos-bundle"};
 	} else if (platform.target == "vitruvian")
 		// (apt, not dpkg: what the package depends on is fetched with it. A file is told from a name by its path)
 		command = {"/usr/bin/pkexec", "/usr/bin/apt-get", "install", "-y"};
@@ -263,7 +311,11 @@ std::string LaunchTarget(const Platform& platform, const std::string& package)
 	return program;
 #elif defined(__VOS__)
 	(void)platform;
-	FILE* pipe = popen(("LC_ALL=C dpkg-query -L -- " + package + " 2>/dev/null").c_str(), "r");
+	// (a bundle's files are in the registry; anything else is dpkg's)
+	FILE* pipe = Stateless() ? OpenBundleFile(package, "files") : nullptr;
+	const bool bundle = pipe != nullptr;
+	if (!bundle)
+		pipe = popen(("LC_ALL=C dpkg-query -L -- " + package + " 2>/dev/null").c_str(), "r");
 	if (pipe == nullptr)
 		return "";
 	// the entry in the Deskbar's menu if there is one, else the program in apps or preferences; of several, the one named
@@ -294,7 +346,10 @@ std::string LaunchTarget(const Platform& platform, const std::string& package)
 		best = real;
 		bestRank = rank;
 	}
-	pclose(pipe);
+	if (bundle)
+		fclose(pipe);
+	else
+		pclose(pipe);
 	return best;
 #else
 	(void)platform;
@@ -328,6 +383,9 @@ std::string LaunchTarget(const Platform& platform, const std::string& package)
 
 std::vector<std::string> SimulateCommand(const std::vector<std::string>& files)
 {
+	// (the stateless system: an app is a bundle of its own and brings no change to the system, so there is nothing to ask)
+	if (Stateless())
+		return {"/bin/true"};
 	std::vector<std::string> command = {"/usr/bin/apt-get", "-s", "install"};
 	command.insert(command.end(), files.begin(), files.end());
 	return command;
@@ -372,6 +430,12 @@ std::vector<std::string> RemoveCommand(const Platform& platform, const std::stri
 			command.push_back("-H");
 		if (!ask)
 			command.push_back("-y");
+	} else if (platform.target == "vitruvian" && Stateless()) {
+		// (a bundle goes by itself, and the space comes back; nothing to simulate: the answer is "Remv <name>")
+		if (ask)
+			command = {"/bin/echo", "Remv"};
+		else
+			command = {"/usr/bin/pkexec", "/usr/bin/vos-bundle", "remove"};
 	} else if (platform.target == "vitruvian") {
 		// (simulating needs no rights: apt-get -s only says what it would do, in lines beginning "Remv ")
 		if (ask)
