@@ -240,7 +240,14 @@
      "description": "Wayland window server for Vitruvian",
      "about": "Lets Wayland programs draw their windows on the Vitruvian desktop. Every program is started with a HaiWay of its own. It is installed for Firefox-haiway, and other Wayland programs can use it.",
      "repo": "ablyssx74/firefox-haiway",
-     "targets": {"vitruvian": {"package": "haiway", "noopen": true}}}
+     "targets": {"vitruvian": {"package": "haiway", "noopen": true}}},
+    {"id": "vos_help",
+     "name": "V\\OS Help",
+     "description": "Help page of the stateless V\\OS",
+     "about": "How the stateless V\\OS is laid out, apps and bundles, upgrades and rollback, the boot menu, what makes it fast, the CPU level the kernel needs and what falls back to what, and every command with its flags. It is a web page, /system/data/help/index.html; the system image has it too, with a Help link on the Desktop.",
+     "repo": "ablyssx74/vos-help",
+     "targets": {"vitruvian": {"package": "vos-help", "noopen": true}}}
+
 
   ]
 }
