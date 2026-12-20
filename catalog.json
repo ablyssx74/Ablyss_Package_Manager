@@ -227,6 +227,20 @@
      "description": "Programmer's text editor",
      "about": "The programmer's editor of BeOS and Haiku: syntax colouring and a function menu for many languages, regular-expression search and replace, grep, diff, projects and extensions.",
      "repo": "ablyssx74/Pe",
-     "targets": {"vitruvian": {"package": "pe"}}}
+     "targets": {"vitruvian": {"package": "pe"}}},
+    {"id": "firefox_haiway",
+     "name": "Firefox-haiway",
+     "description": "Firefox on Wayland, drawn by HaiWay",
+     "about": "Firefox on Wayland for the new V\\OS, drawn by HaiWay. Mozilla's own Firefox is downloaded the first time it starts (about 90 MB, checked against Mozilla's checksum) and kept in your data folder; it gets a window server of its own, so it shows in the Deskbar as Firefox. Installing it also installs HaiWay.",
+     "repo": "ablyssx74/firefox-haiway",
+     "needs": ["haiway"],
+     "targets": {"vitruvian": {"package": "firefox-haiway"}}},
+    {"id": "haiway",
+     "name": "HaiWay",
+     "description": "Wayland window server for Vitruvian",
+     "about": "Lets Wayland programs draw their windows on the Vitruvian desktop. Every program is started with a HaiWay of its own. It is installed for Firefox-haiway, and other Wayland programs can use it.",
+     "repo": "ablyssx74/firefox-haiway",
+     "targets": {"vitruvian": {"package": "haiway", "noopen": true}}}
+
   ]
 }
