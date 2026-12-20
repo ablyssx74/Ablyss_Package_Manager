@@ -11,7 +11,7 @@
 // user the install command asks for permission as the window does. One line per step goes to standard output,
 // starting with "apm: ", so a script can show them: "apm: 2/5 pe 2.5.0+git92f20d8-6 installing". The exit status
 // is 0 when everything asked for is installed, 1 when something failed (the others are still installed), 2 for a
-// mistake in the command.
+// mistake in the command, 3 when the only failures are names that are not in the catalog (trying again will not help).
 #include "manager.h"
 #include "net.h"
 #include "platform.h"
@@ -156,7 +156,7 @@ int Install(const Options& options, const std::vector<std::string>& names, bool 
 			checked[i] = true;
 		}
 	};
-	int failed = 0;
+	int failed = 0, unknown = 0;
 	if (names.empty()) {
 		if (!update) {
 			fprintf(stderr, "apm: install needs the name of an app (apm list shows them)\n");
@@ -175,6 +175,7 @@ int Install(const Options& options, const std::vector<std::string>& names, bool 
 			if (index < 0) {
 				printf("apm: %s failed: not in the list of apps for this system\n", name.c_str());
 				failed++;
+				unknown++;
 				continue;
 			}
 			if (std::find(wanted.begin(), wanted.end(), (size_t)index) == wanted.end())
@@ -229,7 +230,7 @@ int Install(const Options& options, const std::vector<std::string>& names, bool 
 				steps[n].offer.version.c_str());
 		if (steps.empty() && failed == 0)
 			printf("apm: nothing to do\n");
-		return failed == 0 ? 0 : 1;
+		return failed == 0 ? 0 : (failed == unknown ? 3 : 1);
 	}
 
 	// fetch every file first: nothing is taken off or put on while a download could still fail
@@ -261,7 +262,7 @@ int Install(const Options& options, const std::vector<std::string>& names, bool 
 	}
 	if (steps.empty() && failed == 0)
 		printf("apm: nothing to do\n");
-	return failed == 0 ? 0 : 1;
+	return failed == 0 ? 0 : (failed == unknown ? 3 : 1);
 }
 
 void Usage()
