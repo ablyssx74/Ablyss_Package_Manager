@@ -20,14 +20,14 @@ $(BUILD)/app.rsrc: art/ablyss_package_manager.hvif VERSION haiku/mkrdef.py
 	rc -o $@ $(BUILD)/app.rdef
 
 $(PROGRAM): $(SOURCES) $(wildcard src/core/*.h) $(BUILD)/app.rsrc
-	$(CXX) $(CXXFLAGS) $(SOURCES) -o $@ $(shell pkg-config --libs vos) -lcurl -lcrypto
+	$(CXX) $(CXXFLAGS) $(SOURCES) -o $@ $(shell pkg-config --libs vos) -lcurl -lcrypto $(EXTRA_LIBS)
 	xres -o $@ $(BUILD)/app.rsrc
 	cp catalog.json $(BUILD)/catalog.json
 
 # apm: the same core without a window (src/cli), for scripts and the first start of a new system
 $(CLI): src/cli/apm.cpp $(wildcard src/core/*.cpp) $(wildcard src/core/*.h)
 	@mkdir -p $(BUILD)
-	$(CXX) $(CXXFLAGS) $(wildcard src/core/*.cpp) src/cli/apm.cpp -o $@ $(shell pkg-config --libs vos) -lcurl -lcrypto
+	$(CXX) $(CXXFLAGS) $(wildcard src/core/*.cpp) src/cli/apm.cpp -o $@ $(shell pkg-config --libs vos) -lcurl -lcrypto $(EXTRA_LIBS)
 
 package: $(PROGRAM)
 	./vitruvian/package.sh
