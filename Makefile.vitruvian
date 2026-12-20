@@ -9,8 +9,9 @@ CXXFLAGS += -std=c++17 -Wall -Wextra -Wno-multichar -Isrc/core $(shell pkg-confi
 SOURCES  := $(wildcard src/core/*.cpp) src/haiku/main.cpp
 BUILD    := build-vitruvian
 PROGRAM  := $(BUILD)/Ablyss_Package_Manager
+CLI      := $(BUILD)/apm
 
-all: $(PROGRAM)
+all: $(PROGRAM) $(CLI)
 
 $(BUILD)/app.rsrc: art/ablyss_package_manager.hvif VERSION haiku/mkrdef.py
 	@mkdir -p $(BUILD)
@@ -22,7 +23,12 @@ $(PROGRAM): $(SOURCES) $(wildcard src/core/*.h) $(BUILD)/app.rsrc
 	xres -o $@ $(BUILD)/app.rsrc
 	cp catalog.json $(BUILD)/catalog.json
 
-package: $(PROGRAM)
+# apm: the same core without a window (src/cli), for scripts and the first start of a new system
+$(CLI): src/cli/apm.cpp $(wildcard src/core/*.cpp) $(wildcard src/core/*.h)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) $(wildcard src/core/*.cpp) src/cli/apm.cpp -o $@ $(shell pkg-config --libs vos) -lcurl -lcrypto
+
+package: $(PROGRAM) $(CLI)
 	./vitruvian/package.sh
 
 clean:

@@ -560,7 +560,9 @@ std::string CacheFolder()
 	const char* home = getenv("HOME");
 	std::string folder = home != nullptr ? home : "/tmp";
 #if defined(__HAIKU__) || defined(__VOS__)
-	folder += "/config/cache";
+	folder += "/config";
+	mkdir(folder.c_str(), 0700);		// (root has none until something makes it: the first start of a new system)
+	folder += "/cache";
 #else
 	const char* cache = getenv("XDG_CACHE_HOME");
 	if (cache != nullptr && cache[0] == '/')

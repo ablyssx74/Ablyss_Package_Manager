@@ -7,11 +7,14 @@ vos=$(dpkg-query -W -f='${Version}' vos)
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-mkdir -p "$root/DEBIAN" "$root/system/apps" "$root/system/data/ablyss_package_manager" \
+mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/system/apps" "$root/system/data/ablyss_package_manager" \
 	"$root/system/data/deskbar/menu/Applications" "$root/usr/share/vos/bundle-recipes"
 install -m 755 build-vitruvian/Ablyss_Package_Manager "$root/system/apps/Ablyss_Package_Manager"
 strip "$root/system/apps/Ablyss_Package_Manager"
 xres -o "$root/system/apps/Ablyss_Package_Manager" build-vitruvian/app.rsrc
+# apm: the same core without a window, for scripts (the installer's first start uses it)
+install -m 755 build-vitruvian/apm "$root/usr/bin/apm"
+strip "$root/usr/bin/apm"
 install -m 644 catalog.json "$root/system/data/ablyss_package_manager/catalog.json"
 ln -s ../../../../apps/Ablyss_Package_Manager "$root/system/data/deskbar/menu/Applications/Ablyss Package Manager"
 # vos-bundle applies this setup recipe (data, not code) after the files are in
