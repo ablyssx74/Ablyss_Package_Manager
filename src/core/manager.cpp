@@ -94,6 +94,7 @@ bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<
 		app.prereleases = target["prereleases"].Bool();
 		app.notes = target["notes"].String();
 		app.noOpen = target["noopen"].Bool();
+		app.unversioned = target["unversioned"].Bool();
 		app.image = target["image"].String();
 		app.home = target["home"].Bool();
 		app.reboot = target["reboot"].Bool();
@@ -188,7 +189,9 @@ Status Judge(const std::string& releases, const App& app, const Platform& platfo
 	if (installed.empty())
 		status.state = State::kNotInstalled;
 	else {
-		const int order = CompareVersions(status.offer.version, installed);
+		// (an app whose installed version is not the release's, such as a driver that is named by NVIDIA's number while
+		// the release is the setup program's, has nothing to compare: it is neither out of date nor newer)
+		const int order = app.unversioned ? 0 : CompareVersions(status.offer.version, installed);
 		status.state = order > 0 ? State::kUpdate : order < 0 ? State::kNewer : State::kCurrent;
 	}
 
