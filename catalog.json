@@ -253,8 +253,8 @@
      "repo": "ablyssx74/firefox-haiway",
      "targets": {"vitruvian": {"package": "haiway", "noopen": true}}},
     {"id": "vos_help",
-     "name": "V\\OS Stateless Help",
-     "description": "Help page of the stateless V\\OS",
+     "name": "Unofficial V\\OS Stateless Help",
+     "description": "Help page of the unofficial stateless V\\OS",
      "about": "How the stateless V\\OS is laid out, apps and bundles, upgrades and rollback, the boot menu, what makes it fast, the CPU level the kernel needs and what falls back to what, and every command with its flags. It is a web page, /system/data/help/index.html; the system image has it too, with a Help link on the Desktop.",
      "repo": "ablyssx74/VOS-Stateless-Help",
      "targets": {"vitruvian": {"package": "vos-help", "noopen": true}}}
