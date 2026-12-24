@@ -257,7 +257,13 @@
      "description": "Help page of the unofficial stateless V\\OS",
      "about": "How the stateless V\\OS is laid out, apps and bundles, upgrades and rollback, the boot menu, what makes it fast, the CPU level the kernel needs and what falls back to what, and every command with its flags. It is a web page, /system/data/help/index.html; the system image has it too, with a Help link on the Desktop.",
      "repo": "ablyssx74/VOS-Stateless-Help",
-     "targets": {"vitruvian": {"package": "vos-help", "noopen": true}}}
+     "targets": {"vitruvian": {"package": "vos-help", "noopen": true}}},
+    {"id": "vos_compositor",
+     "name": "V\\OS Compositor",
+     "description": "Real transparency for hDesktop (prototype)",
+     "about": "A prototype app_server that blends transparent windows over the desktop, so hDesktop's dock, app drawer and popups can be really see-through. Works on a regular V\\OS and on the stateless one. Prototype: tested in a virtual machine only. After installing, log out and in again, then run 'vos-composite hdesktop'. Remove it here to get the stock app_server back.",
+     "repo": "ablyssx74/vos-compositor",
+     "targets": {"vitruvian": {"package": "vos-compositor", "noopen": true}}}
 
 
   ]
