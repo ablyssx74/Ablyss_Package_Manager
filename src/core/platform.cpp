@@ -26,11 +26,33 @@
 
 namespace ablyss_package_manager {
 
+#if defined(__VOS__)
+// VERSION_CODENAME of /etc/os-release
+static std::string DebianCodename()
+{
+	std::string name;
+	FILE* file = fopen("/etc/os-release", "r");
+	if (file == nullptr)
+		return name;
+	char line[256];
+	while (fgets(line, sizeof(line), file) != nullptr) {
+		if (strncmp(line, "VERSION_CODENAME=", 17) != 0)
+			continue;
+		for (const char* c = line + 17; *c != '\0' && *c != '\n'; c++) {
+			if (*c != '"')
+				name += *c;
+		}
+	}
+	fclose(file);
+	return name;
+}
+#endif
+
 Platform CurrentPlatform()
 {
 #if defined(__VOS__)
 	// Vitruvian: Haiku's programming interface on Debian, so .deb packages. (Its build flags do not define __HAIKU__.)
-	return {"vitruvian", "amd64", ".deb", "Vitruvian"};
+	return {"vitruvian", "amd64", ".deb", "Vitruvian", DebianCodename()};
 #elif defined(__HAIKU__)
 #if defined(__x86_64__)
 	return {"haiku", "x86_64", ".hpkg", "Haiku (64 bit)"};

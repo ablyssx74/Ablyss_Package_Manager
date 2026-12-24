@@ -43,6 +43,8 @@ A file named like a package, attached to a release that is not a draft or pre-re
 | Haiku | `<package>-<version>-<release>-x86_64.hpkg` or `-x86_gcc2.hpkg` |
 | Vitruvian | `<package>_<version>-<release>_amd64.deb` or `<package>_<version>_all.deb` |
 
+On Vitruvian a package built for one Debian release is told from the others by the release's codename before the suffix: `<package>_<version>-<release>_amd64.forky.deb`. Such a file is only offered on that release, and goes before the untagged one there. `"releases": ["trixie"]` in a target says which releases the untagged file is built for (without it, any).
+
 Linux packages should be built for any x86-64 processor (not with `-march=native`).
 
 ## The icon

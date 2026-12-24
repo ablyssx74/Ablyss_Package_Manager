@@ -11,6 +11,7 @@ struct Platform {
 	std::string arch;		// the architecture in package file names: "x86_64", "x86_gcc2", ...
 	std::string suffix;		// what a package file ends with
 	std::string title;		// for people
+	std::string release = {};	// Vitruvian: the Debian release's codename, "trixie" or "forky" (empty: unknown, or another system)
 };
 
 // the system this build is for

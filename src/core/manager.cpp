@@ -98,6 +98,10 @@ bool ReadCatalog(const std::string& text, const Platform& platform, std::vector<
 		app.image = target["image"].String();
 		app.home = target["home"].Bool();
 		app.reboot = target["reboot"].Bool();
+		if (target["releases"].IsArray()) {
+			for (const Json& release : target["releases"].Items())
+				app.releases.push_back(release.String());
+		}
 		if (target["needs"].IsArray()) {
 			for (const Json& need : target["needs"].Items())
 				app.needs.push_back(need.String());
@@ -146,15 +150,32 @@ Status Judge(const std::string& releases, const App& app, const Platform& platfo
 		std::string body;
 	};
 	std::vector<Found> found;
+	// whether the package without a release's tag is for this Debian release
+	bool untaggedFits = app.releases.empty() || platform.release.empty();
+	for (const std::string& release : app.releases)
+		untaggedFits = untaggedFits || release == platform.release;
+	bool othersOnly = false;	// there is a package, but for another release
 	const std::string base = std::string(kDownloads) + app.repo + "/";
 	for (const Json& release : json.Items()) {
 		if (release["draft"].Bool() || (release["prerelease"].Bool() && !app.prereleases))
 			continue;
+		// (of one release's files, the one tagged for this Debian release goes before the untagged one)
+		Found chosen;
+		bool have = false, tagged = false;
 		for (const Json& asset : release["assets"].Items()) {
 			const std::string name = asset["name"].String();
 			PackageFile file;
-			if (!ParsePackageFile(name, platform.suffix, file) || file.name != app.package
-				|| (file.arch != platform.arch && file.arch != "any" && file.arch != "all") || !IsPackageName(name))
+			// ("..._amd64.forky.deb" is read as the arch "amd64.forky"; a version of this program that knows of no
+			// tags takes it for another processor's and leaves it alone)
+			if (!ParsePackageFile(name, platform.suffix, file) || file.name != app.package)
+				continue;
+			std::string tag;
+			const size_t dot = platform.suffix == ".deb" ? file.arch.find('.') : std::string::npos;
+			if (dot != std::string::npos) {
+				tag = file.arch.substr(dot + 1);
+				file.arch.erase(dot);
+			}
+			if ((file.arch != platform.arch && file.arch != "any" && file.arch != "all") || !IsPackageName(name))
 				continue;
 			Found one;
 			one.offer.version = file.version;
@@ -168,13 +189,25 @@ Status Judge(const std::string& releases, const App& app, const Platform& platfo
 			one.offer.page = release["html_url"].String();
 			one.body = release["body"].String();
 			// (a file is only taken from the release downloads of the app's own repository)
-			if (one.offer.url.compare(0, base.size(), base) == 0)
-				found.push_back(one);
-			break;
+			if (one.offer.url.compare(0, base.size(), base) != 0)
+				continue;
+			if (tag.empty() ? !untaggedFits : tag != platform.release) {
+				othersOnly = true;
+				continue;
+			}
+			if (!have || (!tag.empty() && !tagged)) {
+				chosen = one;
+				have = true;
+				tagged = !tag.empty();
+			}
 		}
+		if (have)
+			found.push_back(chosen);
 	}
 	if (found.empty()) {
 		status.state = State::kNoDownload;
+		if (othersOnly)
+			status.error = "No package for Debian " + platform.release + " yet.";
 		return status;
 	}
 

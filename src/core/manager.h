@@ -19,6 +19,9 @@ struct App {
 	bool noOpen = false;		// nothing of it is meant to be opened from here
 	bool unversioned = false;	// what is installed has a version of its own (a driver's), not the release's: never compared
 	std::string image;			// a file the system image itself comes with, when it has this app built in (not a package)
+	// the Debian releases its untagged package is built for (empty: any of them). A file tagged for a release,
+	// "..._amd64.forky.deb", is for that one only.
+	std::vector<std::string> releases;
 	std::vector<std::string> needs;	// ids of apps in the list whose packages this one needs
 	bool prereleases = false;	// releases marked as pre-releases count too
 	bool home = false;			// installed for this user only (Haiku: pkgman --home)
