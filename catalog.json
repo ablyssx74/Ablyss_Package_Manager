@@ -259,7 +259,7 @@
      "repo": "ablyssx74/VOS-Stateless-Help",
      "targets": {"vitruvian": {"package": "vos-help", "noopen": true}}},
     {"id": "vos_compositor",
-     "name": "V\\OS Compositor",
+     "name": "Unofficial V\\OS Compositor",
      "description": "Real transparency for hDesktop (prototype)",
      "about": "A prototype app_server that blends transparent windows over the desktop, so hDesktop's dock, app drawer and popups can be really see-through. Works on a regular V\\OS and on the stateless one. Prototype: tested in a virtual machine only. After installing, log out and in again, then run 'vos-composite hdesktop'. Remove it here to get the stock app_server back.",
      "repo": "ablyssx74/vos-compositor",
