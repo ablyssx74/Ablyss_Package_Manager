@@ -25,7 +25,8 @@
      "description": "OpenGL dock and desktop manager",
      "about": "A dock in the style of Haiku: your programs with zooming icons, running windows, widgets such as clock, volume and processor use, icon themes and window effects.",
      "repo": "ablyssx74/hDesktop",
-     "targets": {"arch": {"package": "hdesktop-git", "about": "An OpenGL dock for Wayland desktops such as KDE Plasma, Hyprland and Sway: zooming icons, running windows, widgets, icon themes and window effects. GNOME is not supported."}, "haiku": {"package": "hdesktop"}, "vitruvian": {"package": "hdesktop-vitruvian"}}},
+     "targets": {"arch": {"package": "hdesktop-git", "about": "An OpenGL dock for Wayland desktops such as KDE Plasma, Hyprland and Sway: zooming icons, running windows, widgets, icon themes and window effects. GNOME is not supported."}, "haiku": {"package": "hdesktop"}, "vitruvian": {"package": "hdesktop-vitruvian",
+                               "about": "A dock in the style of Haiku: your programs with zooming icons, running windows, widgets such as clock, volume and processor use, icon themes and window effects. With the Unofficial V\\OS Compositor it is really see-through, and a minimized window can pour into its own icon."}}},
     {"id": "hdeskbar",
      "name": "hDeskbar",
      "description": "The SnakeTracker Deskbar for Wayland",
@@ -261,7 +262,7 @@
     {"id": "vos_compositor",
      "name": "Unofficial V\\OS Compositor",
      "description": "Real transparency and window effects (prototype)",
-     "about": "A prototype app_server that blends transparent windows over the desktop, so hDesktop's dock, app drawer and popups can be really see-through. Works on a regular V\\OS and on the stateless one. Prototype: tested on real hardware with two monitors. After installing, log out and in again; hDesktop 1.4.37-36 or newer notices the compositor by itself. Appearance gets an Effects tab, where you can turn on see-through windows while dragging. Remove it here to get the stock app_server and Appearance back. Optional performance log: run sudo touch /etc/vos/composite.log, log in again, then sudo journalctl -b | grep \"composite\\] stats\".",
+     "about": "A prototype app_server that blends transparent windows over the desktop, so hDesktop's dock, app drawer and popups can be really see-through. Works on a regular V\\OS and on the stateless one. Prototype: tested on real hardware with two monitors. After installing, log out and in again; hDesktop 1.4.37-36 or newer notices the compositor by itself. Appearance gets an Effects tab with see-through windows while dragging, wobbly windows and magic lamp minimize, each with its own adjustments (the triangle beside it). Remove it here to get the stock app_server and Appearance back. Optional performance log: run sudo touch /etc/vos/composite.log, log in again, then sudo journalctl -b | grep \"composite\\] stats\".",
      "repo": "ablyssx74/vos-compositor",
      "targets": {"vitruvian": {"package": "vos-compositor", "noopen": true, "releases": ["trixie"]}}}
 
