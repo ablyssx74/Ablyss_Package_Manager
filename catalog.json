@@ -260,8 +260,8 @@
      "targets": {"vitruvian": {"package": "vos-help", "noopen": true}}},
     {"id": "vos_compositor",
      "name": "Unofficial V\\OS Compositor",
-     "description": "Real transparency for hDesktop (prototype)",
-     "about": "A prototype app_server that blends transparent windows over the desktop, so hDesktop's dock, app drawer and popups can be really see-through. Works on a regular V\\OS and on the stateless one. Prototype: tested on real hardware with two monitors. After installing, log out and in again; hDesktop 1.4.37-36 or newer notices the compositor by itself. Remove it here to get the stock app_server back. Optional performance log: run sudo touch /etc/vos/composite.log, log in again, then sudo journalctl -b | grep \"composite\\] stats\".",
+     "description": "Real transparency and window effects (prototype)",
+     "about": "A prototype app_server that blends transparent windows over the desktop, so hDesktop's dock, app drawer and popups can be really see-through. Works on a regular V\\OS and on the stateless one. Prototype: tested on real hardware with two monitors. After installing, log out and in again; hDesktop 1.4.37-36 or newer notices the compositor by itself. Appearance gets an Effects tab, where you can turn on see-through windows while dragging. Remove it here to get the stock app_server and Appearance back. Optional performance log: run sudo touch /etc/vos/composite.log, log in again, then sudo journalctl -b | grep \"composite\\] stats\".",
      "repo": "ablyssx74/vos-compositor",
      "targets": {"vitruvian": {"package": "vos-compositor", "noopen": true, "releases": ["trixie"]}}}
 
