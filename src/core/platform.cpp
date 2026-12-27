@@ -222,10 +222,12 @@ std::vector<std::string> InstallCommand(const Platform& platform, const std::vec
 			command.push_back("-y");
 	} else if (platform.target == "vitruvian" && Stateless()) {
 		// (a bundle at a time: vos-bundle takes one file, and fetches what the package depends on itself. It has no update: an
-		// app that is installed is taken off first, and then the new one goes on)
+		// app that is installed is taken off first, and then the new one goes on. A newer vos-bundle keeps a library that
+		// something needs, unless told --force; an older one does not know the word)
 		command = {"/usr/bin/pkexec", "/bin/sh", "-c",
+			"o=; if grep -q -e --force /usr/bin/vos-bundle; then o=--force; fi; "
 			"for f in \"$@\"; do n=$(/usr/bin/dpkg-deb -f \"$f\" Package) || exit 1; "
-			"if [ -d /data/bundles/\"$n\" ]; then /usr/bin/vos-bundle remove \"$n\" || exit 1; fi; "
+			"if [ -d /data/bundles/\"$n\" ]; then /usr/bin/vos-bundle remove $o \"$n\" || exit 1; fi; "
 			"/usr/bin/vos-bundle install \"$f\" || exit 1; done",
 			"vos-bundle"};
 	} else if (platform.target == "vitruvian")
