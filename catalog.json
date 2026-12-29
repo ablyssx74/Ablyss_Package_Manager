@@ -80,7 +80,7 @@
      "description": "Window frames made from xfwm4 themes",
      "about": "Window decorators for Haiku made from xfwm4 themes, with more than a hundred of them, among them XP and 11 styles. Choose one in Appearance > Decorator.",
      "repo": "ablyssx74/haiku",
-     "targets": {"haiku": {"package": "xfwm_decorators"}, "vitruvian": {"package": "xfwm-themes-vitruvian", "about": "Window decorators for Vitruvian made from xfwm4 themes. Choose one in Appearance."}}},
+     "targets": {"haiku": {"package": "xfwm_decorators"}, "renku": {"package": "xfwm_decorators_renku", "arches": ["x86_64"], "about": "Window decorators made from xfwm4 themes, built for RenkuOS hrev60072+4859 or newer. It replaces xfwm_decorators. Choose one in Appearance > Decorator."}, "vitruvian": {"package": "xfwm-themes-vitruvian", "about": "Window decorators for Vitruvian made from xfwm4 themes. Choose one in Appearance."}}},
     {"id": "snake-icon-themes",
      "name": "Snake icon themes",
      "description": "More icon themes for hDesktop and SnakeTracker",
